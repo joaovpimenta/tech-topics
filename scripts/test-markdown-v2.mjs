@@ -97,8 +97,13 @@ try {
   await writeFile(path.join(root, 'articles/teste/article.md'), source.replace('Texto.', 'Veja <a href="../outro/article.md#ausente">Outro</a>.'));
   await assert.rejects(() => compileArticleCorpus(root), /unknown fragment/);
   await writeFile(path.join(root, 'articles/teste/article.md'), source);
-  await symlink('cover.jpg', path.join(root, 'articles/teste/link.jpg'));
-  await assert.rejects(() => compileArticleCorpus(root), /Symbolic links/);
+  try {
+    await symlink('cover.jpg', path.join(root, 'articles/teste/link.jpg'));
+    await assert.rejects(() => compileArticleCorpus(root), /Symbolic links/);
+  } catch (error) {
+    if (error.code !== 'EPERM') throw error;
+    console.log('SKIP: symbolic link check requires symlink permission on this platform');
+  }
 } finally { await rm(root, {recursive:true, force:true}); }
 
 console.log('PASS: v2 compiler and mixed corpus');

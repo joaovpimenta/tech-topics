@@ -1,0 +1,49 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": { "driver": { "name": "Qlty" } },
+      "results": [
+        {
+          "ruleId": "bandit.B101",
+          "level": "warning",
+          "message": { "text": "Uso de assert em código de produção" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "scripts/lib/x.mjs" },
+                "region": { "startLine": 10 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "trivy.CVE-2024-0001",
+          "level": "error",
+          "message": { "text": "Dependência vulnerável detectada" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "package-lock.json" },
+                "region": { "startLine": 120 }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "bandit.B101",
+          "level": "warning",
+          "message": { "text": "Uso de assert em código de produção" },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": { "uri": "scripts/lib/x.mjs" },
+                "region": { "startLine": 10 }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

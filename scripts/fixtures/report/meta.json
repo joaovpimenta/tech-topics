@@ -1,0 +1,24 @@
+{
+  "workflow": {
+    "name": "Validate Tech Topics",
+    "runId": 19300000000,
+    "runUrl": "https://github.com/joaovpimenta/tech-topics/actions/runs/19300000000",
+    "event": "pull_request",
+    "ref": "chore/governance-sync",
+    "sha": "2dca577d1f7542859c32ac6e490f0cde00000000",
+    "startedAt": "2026-11-30T14:00:00Z",
+    "finishedAt": "2026-11-30T14:03:12Z"
+  },
+  "repository": { "url": "https://github.com/joaovpimenta/tech-topics" },
+  "policy": { "ref": "governance-v1.0.0" },
+  "checks": [
+    { "name": "Metadados de issue", "status": "passed", "detail": "type: bug · area: infra" },
+    { "name": "Dependabot #155", "status": "skipped", "detail": "atualização major" },
+    { "name": "Lint de artigos", "status": "failed", "detail": "2 erros em content/articles/x.md" },
+    { "name": "Navegador", "status": "passed", "detail": "3 telas, 0 falhas" }
+  ],
+  "artifacts": [
+    { "name": "qlty-quality-report", "url": "https://github.com/joaovpimenta/tech-topics/actions/runs/19300000000" }
+  ],
+  "generatedAt": "2026-11-30T14:03:15Z"
+}
