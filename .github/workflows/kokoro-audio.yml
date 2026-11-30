@@ -87,7 +87,7 @@ jobs:
     outputs:
       slugs: ${{ steps.resolve.outputs.slugs }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           ref: ${{ inputs.after_sha || github.sha }}
@@ -218,7 +218,7 @@ jobs:
       OMP_NUM_THREADS: "4"
       OPENBLAS_NUM_THREADS: "4"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.after_sha || github.sha }}
       - name: Download the validated HTML artifact
