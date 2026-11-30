@@ -1,0 +1,42 @@
+name: Governance Report
+
+on:
+  workflow_run:
+    workflows:
+      - Governance
+      - Dependabot Auto-Merge
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ID da execução a relatar"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: governance-report-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    name: Report
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out Tech Topics
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Build the execution report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          node scripts/governance-report.mjs --run "$RUN_ID" --repo "$REPO" --with-log

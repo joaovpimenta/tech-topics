@@ -112,6 +112,8 @@ def test_live_search_suggestions(browser, base):
 
         for width in (320, 390, 600, 720, 900, 1440):
             page.set_viewport_size({'width': width, 'height': 900})
+            # place() roda no evento resize; esperar dois frames evita medir o estilo da viewport anterior.
+            page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
             bounds = panel.bounding_box()
             assert bounds and bounds['x'] >= -1 and bounds['x'] + bounds['width'] <= width + 1, (width, bounds)
             assert page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1'), width

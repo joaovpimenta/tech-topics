@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="recommendations" tests="3" failures="1" skipped="1">
+    <testcase name="ranks related articles" classname="recommendations" time="0.012"/>
+    <testcase name="falls back to tags" classname="recommendations" time="0.004">
+      <failure message="expected 2 results, got 1">AssertionError: expected 2 results, got 1
+    at file:///repo/scripts/test-recommendations.cjs:42:9</failure>
+    </testcase>
+    <testcase name="skips when offline" classname="recommendations" time="0">
+      <skipped message="requires network"/>
+    </testcase>
+  </testsuite>
+</testsuites>

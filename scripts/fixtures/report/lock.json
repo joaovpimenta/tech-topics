@@ -1,0 +1,8 @@
+{
+  "name": "fixture",
+  "lockfileVersion": 3,
+  "packages": {
+    "node_modules/lodash": { "version": "4.17.20" },
+    "node_modules/minimist": { "version": "1.2.5" }
+  }
+}

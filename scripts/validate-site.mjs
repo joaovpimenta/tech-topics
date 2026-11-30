@@ -1,10 +1,14 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { runValidation } from "./lib/validation-runner.mjs";
+import { metaFromEnv } from "./lib/report/env.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const checks = [
   ["Check repository diagnostics", ["scripts/test-repository-health.mjs"]],
+  ["Run governance report tests", ["scripts/test-governance-report.mjs"]],
+  ["Run validation runner tests", ["scripts/test-validation-runner.mjs"]],
   ["Run article contract tests", ["scripts/test-article-contract.mjs"]],
   ["Run article v2 contract tests", ["scripts/test-markdown-v2.mjs"]],
   ["Run migration baseline contract tests", ["scripts/test-migration-baseline.mjs"]],
@@ -46,13 +50,22 @@ function run(label, args) {
   });
 }
 
-for (const [label, args] of checks) {
-  try {
-    await run(label, args);
-  } catch (error) {
-    console.error(error.message);
-    process.exit(1);
-  }
+const startedAt = new Date().toISOString();
+const result = await runValidation(checks, {
+  run,
+  reportPath: process.env.TECH_TOPICS_VALIDATION_REPORT || null,
+  summaryPath: process.env.GITHUB_STEP_SUMMARY || null,
+  meta: metaFromEnv(process.env, { startedAt })
+});
+
+for (const check of result.report.checks) {
+  console.log(`${check.status.toUpperCase()} ${check.name}${check.detail ? `: ${check.detail}` : ""}`);
+}
+
+if (!result.ok) {
+  const failed = result.report.checks.find(check => check.status === "failed");
+  console.error(`\nFAIL: ${failed?.name ?? "validation"} failed.`);
+  process.exit(1);
 }
 
 console.log("\nPASS: all Tech Topics validation gates passed.");
