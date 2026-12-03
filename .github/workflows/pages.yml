@@ -37,7 +37,8 @@ concurrency:
 jobs:
   validate:
     name: Validate before deploy
-    runs-on: ubuntu-latest
+    # Playwright 1.57 does not support ubuntu-26.04; match the browser validation job.
+    runs-on: ubuntu-24.04
     outputs:
       new_article_slugs: ${{ steps.new_articles.outputs.slugs }}
       changed_speech_slugs: ${{ steps.changed_speech.outputs.slugs }}
