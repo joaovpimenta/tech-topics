@@ -214,7 +214,6 @@ jobs:
   republish-edited-audio:
     name: Rebuild only changed spoken audio after deploy
     if: >-
-      inputs.generate_audio == true && false &&
       github.event_name == 'push' &&
       needs.validate.outputs.article_build_id != '' &&
       needs.validate.outputs.changed_speech_slugs != '' &&
@@ -224,7 +223,7 @@ jobs:
       contents: write
     uses: ./.github/workflows/kokoro-audio.yml
     with:
-      generate_audio: false
+      generate_audio: true
       before_sha: ${{ needs.validate.outputs.deployed_before_sha }}
       after_sha: ${{ github.sha }}
       expected_build_id: ${{ needs.validate.outputs.article_build_id }}

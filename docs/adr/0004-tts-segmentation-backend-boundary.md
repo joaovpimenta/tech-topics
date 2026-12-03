@@ -13,7 +13,7 @@
 5. **Manter assembly e sincronização independentes dos cortes técnicos**: timestamps vêm da concatenação WAV e das pausas reais. Frase inteira é identificada por `(block_index,sentence_index)`, mesmo quando requer vários chunks; vírgulas não geram navegação. Saída `chapters.json version=2`.
 6. **Preparar a troca futura de modelo** sem implantar outro hoje: novo backend deve adaptar somente medição/capacidade, phonemização, invocação e características de saída. Não duplicar gramática de sentenças e semântica editorial.
 7. **Web Speech API fica preservada** como voz do dispositivo, não é backend de geração/publicação de MP3.
-8. **Pausar novas sínteses:** esta refatoração e seus testes não geram áudio. As runs já iniciadas devem ser avaliadas isoladamente; não disparar novos jobs ou backfills até nova instrução.
+8. **Pausa inicial e retomada seletiva:** esta refatoracao nao gerou audio. Em 30/10/2026, o mantenedor autorizou reativar somente o refresh de artigos existentes cuja fala mudou, apos deploy Pages e diff narravel. Jobs manuais, backfill, comparacoes e sintese automatica de artigo novo seguem bloqueados. Ver ADR 0002 e KOKORO_ACTIONS.md.
 
 ## Contrato e testes
 
@@ -34,13 +34,13 @@
 
 [ADR 0001](0001-kokoro-dora-prosody-and-encoding.md), [ADR 0003](0003-unified-article-audio-and-chapter-synchronization.md) e [issue #64](https://github.com/joaovpimenta/tech-topics/issues/64).
 
-## Operação temporária: congelamento de novos jobs (23/10/2026)
+## Operacao temporaria: retomada seletiva (30/10/2026)
 
-A implementação foi integrada com geração **pausada** para novos disparos.
-A Action usa `jobs.select.if: false` até instrução explícita de retomada.
-Isso não altera jobs já iniciados sob commits anteriores nem modifica
-Releases. Não confundir bloqueio de novos jobs com cancelamento da matriz
-antiga [#39883809928](https://github.com/joaovpimenta/tech-topics/actions/runs/39883809928).
+A geracao foi integrada inicialmente pausada. Com autorizacao explicita do
+mantenedor em 30/10/2026, o gate global foi removido somente do caminho de
+refresh de artigos existentes com mudanca narravel, apos deploy e com backup.
+A matriz antiga #39883809928 nao foi alterada. Isso nao autoriza reruns
+antigos, backfill, publicacao de artigos novos ou dispatch manual.
 
 ## Robustez: pontuação sem representação fonética (23/10/2026)
 

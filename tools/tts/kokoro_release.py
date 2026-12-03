@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -39,6 +40,7 @@ PARAGRAPH_PAUSE_SECONDS = 0.45
 SECTION_PAUSE_SECONDS = 0.80
 CHUNK_PAUSE_SECONDS = 0.18
 SAMPLE_RATE = 24000
+_CUDA_DLL_DIRECTORY_HANDLES: list[object] = []
 
 # Listening-only presets. No change to default published Dora narration.
 COMPARE_SPEEDS = (0.95, 1.00, 1.05)
@@ -244,6 +246,75 @@ def fit_segments_to_phoneme_budget(
     )
 
 
+def create_onnx_session(ort, model: Path, options, device: str):
+    """Create one ONNX session, preferring CUDA when requested or available."""
+    if device not in {"auto", "cpu", "cuda"}:
+        raise ValueError(f"Dispositivo não suportado: {device!r}")
+    available = set(ort.get_available_providers())
+    if "CPUExecutionProvider" not in available:
+        raise RuntimeError("Esta instalação do ONNX Runtime não oferece CPUExecutionProvider.")
+
+    use_cuda = device == "cuda" or (device == "auto" and "CUDAExecutionProvider" in available)
+    if use_cuda and "CUDAExecutionProvider" not in available:
+        raise RuntimeError(
+            "CUDAExecutionProvider indisponível. Instale onnxruntime-gpu e os runtimes CUDA/cuDNN compatíveis."
+        )
+
+    if use_cuda and os.name == "nt":
+        site_packages = Path(ort.__file__).resolve().parent.parent
+        dll_dirs = []
+        for relative in (
+            "nvidia/cudnn/bin", "nvidia/cublas/bin", "nvidia/cuda_runtime/bin",
+            "nvidia/cufft/bin", "nvidia/curand/bin", "nvidia/nvjitlink/bin",
+        ):
+            dll_dir = site_packages / relative
+            if dll_dir.is_dir():
+                dll_dirs.append(str(dll_dir))
+                _CUDA_DLL_DIRECTORY_HANDLES.append(os.add_dll_directory(str(dll_dir)))
+        if dll_dirs:
+            os.environ["PATH"] = os.pathsep.join(
+                dll_dirs + [os.environ.get("PATH", "")]
+            )
+
+    if use_cuda and hasattr(ort, "preload_dlls"):
+        try:
+            # onnxruntime-gpu's optional CUDA/cuDNN wheels live in site-packages.
+            ort.preload_dlls(directory="")
+        except Exception as error:
+            if device == "cuda":
+                raise RuntimeError(f"Não foi possível carregar as bibliotecas CUDA/cuDNN: {error}") from error
+            print(f"CUDA indisponível ({error}); usando CPU.", flush=True)
+            use_cuda = False
+
+    providers = (["CUDAExecutionProvider", "CPUExecutionProvider"]
+                 if use_cuda else ["CPUExecutionProvider"])
+    try:
+        session = ort.InferenceSession(
+            str(model), sess_options=options, providers=providers
+        )
+    except Exception as error:
+        if device != "auto" or not use_cuda:
+            raise
+        print(f"CUDA falhou ao abrir o modelo ({error}); usando CPU.", flush=True)
+        session = ort.InferenceSession(
+            str(model), sess_options=options, providers=["CPUExecutionProvider"]
+        )
+
+    active_providers = session.get_providers()
+    if use_cuda and "CUDAExecutionProvider" not in active_providers:
+        if device == "cuda":
+            raise RuntimeError("A sessão não ativou CUDAExecutionProvider.")
+        print("CUDA não foi ativado pela sessão; usando CPU.", flush=True)
+        session = ort.InferenceSession(
+            str(model), sess_options=options, providers=["CPUExecutionProvider"]
+        )
+        active_providers = session.get_providers()
+    elif use_cuda and hasattr(session, "disable_fallback"):
+        # Do not let an actual CUDA execution error masquerade as a GPU success.
+        session.disable_fallback()
+    return session, ("cuda" if "CUDAExecutionProvider" in active_providers else "cpu")
+
+
 def segments_for_article(
     article: dict, lexicon: dict, max_chars: int = 0,
     preset: str = "atual", first_body_paragraphs: int = 0,
@@ -364,6 +435,7 @@ def synthesize(
     preset: str = DEFAULT_PRESET,
     shared_engine: dict | None = None, speed: float | None = None,
     enforce_token_budget: bool = True,
+    device: str = "auto",
 ) -> None:
     import numpy as np
     import onnxruntime as ort
@@ -381,19 +453,24 @@ def synthesize(
     if shared_engine is not None and "kokoro" in shared_engine:
         kokoro = shared_engine["kokoro"]
         phonemizers = shared_engine["phonemizers"]
+        selected_device = shared_engine["device"]
+        execution_providers = shared_engine["execution_providers"]
     else:
         options = ort.SessionOptions()
         options.intra_op_num_threads = 4
-        session = ort.InferenceSession(
-            str(model), sess_options=options, providers=["CPUExecutionProvider"]
-        )
+        session, selected_device = create_onnx_session(ort, model, options, device)
+        execution_providers = session.get_providers()
         kokoro = Kokoro.from_session(session, str(voices))
         phonemizers = {
             LANG: EspeakG2P(language=LANG),
             ENGLISH: EspeakG2P(language=ENGLISH),
         }
         if shared_engine is not None:
-            shared_engine.update({"kokoro": kokoro, "phonemizers": phonemizers})
+            shared_engine.update({
+                "kokoro": kokoro, "phonemizers": phonemizers,
+                "device": selected_device,
+                "execution_providers": session.get_providers(),
+            })
     if enforce_token_budget:
         segments = fit_segments_to_phoneme_budget(
             segments, phonemizers, kokoro.tokenizer,
@@ -460,6 +537,8 @@ def synthesize(
         "model": "kokoro-v1.0.onnx",
         "precision": "fp32",
         "voice": VOICE,
+        "device": selected_device,
+        "execution_providers": execution_providers,
         "languages": [LANG, ENGLISH],
         "english_runs": len(english_samples),
         "english_examples": english_samples[:20],
@@ -485,7 +564,9 @@ def synthesize(
                      ensure_ascii=False), flush=True)
 
 
-def compare_presets(slug: str, output_dir: Path, model: Path, voices: Path) -> None:
+def compare_presets(
+    slug: str, output_dir: Path, model: Path, voices: Path, device: str = "auto"
+) -> None:
     """Render one intro paragraph plus title for 3 prosodies x 3 speeds.
 
     Preserving the same model, narrator, lexicon and text across 9 variants
@@ -496,6 +577,7 @@ def compare_presets(slug: str, output_dir: Path, model: Path, voices: Path) -> N
     shared: dict = {}
     manifest = {
         "slug": slug, "voice": VOICE,
+        "device": device,
         "selection": "title_plus_first_body_paragraph",
         "paragraphs": 1, "speeds": list(COMPARE_SPEEDS),
         "presets": NARRATION_PRESETS, "variants": [],
@@ -507,7 +589,8 @@ def compare_presets(slug: str, output_dir: Path, model: Path, voices: Path) -> N
             prepare(slug, folder, preset=preset, first_body_paragraphs=1,
                     sentence_aware=True)
             synthesize(slug, folder, model, voices, preset=preset,
-                       shared_engine=shared, speed=speed, enforce_token_budget=True)
+                       shared_engine=shared, speed=speed, enforce_token_budget=True,
+                       device=device)
             metrics = json.loads(
                 (folder / f"{slug}.metrics.json").read_text(encoding="utf-8")
             )
@@ -535,6 +618,7 @@ def main() -> None:
     parser.add_argument("--first-body-paragraphs", type=int, default=0)
     parser.add_argument("--model", type=Path)
     parser.add_argument("--voices", type=Path)
+    parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
     args = parser.parse_args()
     if args.command == "prepare":
         prepare(args.slug, args.output_dir, args.max_chars,
@@ -543,10 +627,11 @@ def main() -> None:
         if not args.model or not args.voices:
             parser.error("--model e --voices são obrigatórios para synthesize/compare")
         if args.command == "compare":
-            compare_presets(args.slug, args.output_dir, args.model, args.voices)
+            compare_presets(args.slug, args.output_dir, args.model, args.voices,
+                            device=args.device)
         else:
             synthesize(args.slug, args.output_dir, args.model, args.voices,
-                       preset=args.preset)
+                       preset=args.preset, device=args.device)
 
 
 if __name__ == "__main__":

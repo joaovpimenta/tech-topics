@@ -36,7 +36,7 @@ function actionContext(eventName, { generateAudio, advanceTopic, comment = "", r
   return {
     inputs: { generate_audio: generateAudio, advance_topic: advanceTopic, refresh_existing: refreshExisting, before_sha: refreshExisting ? "before-sha" : "", after_sha: refreshExisting ? "after-sha" : "", expected_source_sha: refreshExisting ? "after-sha" : "", expected_build_id: refreshExisting ? "a".repeat(64) : "", replace_existing: refreshExisting },
     needs: {
-      validate: { outputs: { new_article_slugs: `["new"]`, changed_speech_slugs: `["changed"]`, article_build_id: refreshExisting ? "a".repeat(64) : "" } },
+      validate: { outputs: { new_article_slugs: `["new"]`, changed_speech_slugs: refreshExisting ? `["changed"]` : "[]", article_build_id: refreshExisting ? "a".repeat(64) : "" } },
       select: { outputs: { slugs: `["eligible"]` } },
     },
     github: {
@@ -63,7 +63,7 @@ for (const callerEvent of callerEvents) {
         generateAudio,
         advanceTopic,
         comment: "<!-- tech-topics:candidates:v1 -->",
-        refreshExisting: callerEvent === "push" || callerEvent === "workflow_call",
+        refreshExisting: false,
       });
       const effects = { audioMatrix: 0, model: 0, synthesis: 0, backup: 0, upload: 0, queueSelection: 0, selectionComment: 0 };
 
@@ -90,34 +90,31 @@ for (const callerEvent of callerEvents) {
   }
 }
 
-// Mutation check: without the Kokoro global freeze, a valid existing-article
-// refresh on main after deploy must become eligible, proving the fixture reaches
-// the exception path and that the freeze itself is what keeps effects at zero.
-const kokoroWithoutFreeze = audio.replace(
-  "inputs.generate_audio == true && false && inputs.refresh_existing",
-  "inputs.generate_audio == true && inputs.refresh_existing",
-);
-assert.notEqual(kokoroWithoutFreeze, audio, "Kokoro freeze expression was not found for mutation test");
-for (const callerEvent of ["push", "workflow_call"]) {
-  const eventName = "push"; // workflow_call inherits its caller's push event_name.
-  const context = actionContext(eventName, {
-    generateAudio: true,
-    advanceTopic: true,
-    refreshExisting: true,
-  });
-  assert.equal(evaluate(jobCondition(audio, "select"), context), false, `${callerEvent}: real global freeze blocks refresh`);
-  assert.equal(evaluate(jobCondition(kokoroWithoutFreeze, "select"), context), true, `${callerEvent}: fixture reaches authorized refresh without freeze`);
-  assert.equal(evaluate(jobCondition(kokoroWithoutFreeze, "audio"), context), true, `${callerEvent}: eligible slug reaches matrix without freeze`);
-  const mutationEffects = { audioMatrix: 0, model: 0, synthesis: 0, backup: 0, upload: 0 };
-  if (evaluate(jobCondition(kokoroWithoutFreeze, "select"), context) && evaluate(jobCondition(kokoroWithoutFreeze, "audio"), context)) {
-    mutationEffects.audioMatrix++;
-    mutationEffects.model++;
-    mutationEffects.synthesis++;
-    mutationEffects.backup++;
-    mutationEffects.upload++;
-  }
-  assert.deepEqual(mutationEffects, { audioMatrix: 1, model: 1, synthesis: 1, backup: 1, upload: 1 }, `${callerEvent}: removing the freeze reaches side-effect adapters`);
-}
+// The approved exception is live: only a push to main after Pages can refresh
+// a changed existing article. New articles and manual requests stay blocked.
+const authorizedRefresh = actionContext("push", {
+  generateAudio: true,
+  advanceTopic: false,
+  refreshExisting: true,
+});
+assert.equal(evaluate(jobCondition(pages, "publish-audio"), authorizedRefresh), false,
+  "new-article audio remains disabled");
+assert.equal(evaluate(jobCondition(pages, "republish-edited-audio"), authorizedRefresh), true,
+  "Pages invokes the approved existing-article refresh after deploy");
+assert.equal(evaluate(jobCondition(audio, "select"), authorizedRefresh), true,
+  "the Kokoro selector accepts the validated refresh invocation");
+assert.equal(evaluate(jobCondition(audio, "audio"), authorizedRefresh), true,
+  "an eligible changed slug reaches the synthesis matrix");
+
+const manualKokoro = actionContext("workflow_dispatch", {
+  generateAudio: true,
+  advanceTopic: false,
+  refreshExisting: false,
+});
+assert.equal(evaluate(jobCondition(audio, "select"), manualKokoro), false,
+  "manual Kokoro dispatch remains disabled");
+assert.equal(evaluate(jobCondition(pages, "publish-audio"), authorizedRefresh), false,
+  "automatic synthesis for a new article remains disabled");
 
 for (const missingOrString of [undefined, "false", "true", "1", null]) {
   const context = actionContext("workflow_dispatch", { generateAudio: missingOrString, advanceTopic: missingOrString });

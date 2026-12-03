@@ -116,6 +116,84 @@ python3 -m http.server 4173
 
 Then open `http://localhost:4173`.
 
+## Local TTS (Kokoro Dora)
+
+The optional local TTS setup uses the same Kokoro model, Dora voice, G2P packages,
+four ONNX intra-op threads and narration preset as the GitHub workflow. It stores
+the shared virtual environment, model cache and generated files under
+`%LOCALAPPDATA%\TechTopics\KokoroDora`, outside the repository. No audio is
+uploaded or published by this local command. An existing model cache in
+`.local/kokoro/models/` is reused during installation.
+
+On Windows, install 64-bit Python 3.11 first. For NVIDIA GPU inference, keep the
+GPU driver current and compatible with CUDA 12.x; the setup script installs
+ONNX Runtime GPU 1.26 with its CUDA 12.x and cuDNN 9 runtime packages. It does
+not need a system CUDA toolkit.
+ONNX Runtime documents the [CUDA provider requirements](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html)
+and [Python GPU installation](https://onnxruntime.ai/docs/install/).
+
+From the repository root, install the pinned workflow dependencies and download
+the model and voice pack once:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\tools\tts\setup-local.ps1 -AddToPath
+```
+
+The script checks the ONNX CUDA provider, loads the model and Dora voice,
+checks PT-BR and EN-US phonemization, runs a short in-memory inference, and
+verifies the bundled FFmpeg. The first setup downloads large CUDA/cuDNN wheels;
+reserve a few gigabytes of free space. It adds
+`tools/tts` to the current Windows user's `PATH`; open a new terminal to use
+`kokoro-dora` from any project. If you do not want the PATH entry, omit
+`-AddToPath` and invoke `tools/tts/kokoro-dora.cmd` from this repository.
+On a machine without a compatible NVIDIA runtime, use
+`.\tools\tts\setup-local.ps1 -CpuOnly` instead.
+
+The GPU setup keeps only `onnxruntime-gpu`, as required by the
+[ONNX Runtime installation guide](https://onnxruntime.ai/docs/get-started/with-python).
+`kokoro-onnx` currently declares the CPU distribution name `onnxruntime` in its
+[package metadata](https://github.com/thewh1teagle/kokoro-onnx/blob/main/pyproject.toml),
+so `pip check` may flag that declaration even though the GPU package supplies
+the `onnxruntime` Python module. The setup avoids installing both runtime
+variants; use `kokoro-dora doctor --device cuda --load-model` to verify actual
+CUDA inference.
+
+Check the installation and synthesize a Tech Topics article locally:
+
+```powershell
+kokoro-dora doctor --device cuda --load-model
+kokoro-dora article --slug bulkhead --device auto
+```
+
+For a CPU-only installation, check it with
+`kokoro-dora doctor --device cpu --load-model`.
+
+For another project, put the narration in a UTF-8 text file. Blank lines start
+new paragraphs; choose the language for the file:
+
+```powershell
+kokoro-dora text --input .\roteiro.txt --lang pt-BR --device auto
+kokoro-dora text --input .\script.txt --lang en-US --name english-demo
+```
+
+The command writes WAV, MP3, sentence chapters and metrics to
+`%LOCALAPPDATA%\TechTopics\KokoroDora\output\` by default. Use `--output-dir` to
+choose another location, `--format wav` to skip MP3 encoding, or `--device cpu`
+to force CPU. `auto` prefers CUDA when the provider is available and falls back
+to CPU if the GPU runtime or model session cannot initialize. Unsupported ONNX
+operations may still run on CPU; inference errors are reported. Each invocation
+uses one model instance and four intra-op threads.
+
+The local defaults match the public narration settings: FP32 `kokoro-v1.0.onnx`,
+voice `pf_dora`, PT-BR/EN-US eSpeak G2P, preset `equilibrado` at speed 1.00,
+300 target / 350 maximum tokenizer tokens, 500 phonetic-character guard,
+explicit `trim=True` and `continuous=False`. Output is mono 24 kHz PCM WAV;
+MP3 uses 128 kbps and `loudnorm=I=-19:TP=-1:LRA=11`. The article command reads
+the existing Tech Topics markup and lexicon. The text command handles plain
+text in one selected language. Both are local-only; publication and Releases
+remain governed by the GitHub workflow and its existing safeguards.
+
 
 A validação determinística dos artigos roda localmente, na GitHub Action de Pull Requests e no job de validação do Pages em `main`. Ela cobre o frontmatter Markdown, a estrutura da abertura, segurança do HTML compilado, assets, Mermaid quando presente, tabelas roláveis e regras básicas de responsividade.
 

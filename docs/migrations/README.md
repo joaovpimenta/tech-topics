@@ -42,6 +42,22 @@ O JSON de saída separa `narration`, `framing`, `selection`, `blockers` e o desv
 
 Os relatórios DOM/capítulos devem ser capturados do `dist` produzido para cada commit por `scripts/audit-migration-dom.cjs` e fornecidos como JSON `{ "commitSha": "<sha auditado>", "report": { ...relatório... } }`. Passe `--source-sha` ao auditor. Ele exige um manifesto HTML gerenciado, verifica os bytes contra `buildId` e registra o SHA e a identidade conferidos. O comparador valida essa identidade contra o SHA solicitado e rejeita os relatórios históricos com `distIdentityVerified: false`. O SHA do wrapper também precisa coincidir com o lado solicitado, e todos os relatórios devem apontar para a mesma baseline inicial. Use `schemaVersion: 3`, que inclui a assinatura dos runs narrados por unidade. Artigos duplicados, contagens inconsistentes, uma frase que não possa ser mapeada a uma unidade DOM por texto/idioma ou um mapa de índice de capítulo inválido bloqueiam o resultado, mesmo se a divergência já existia. Rode também `node scripts/test-migration-compare.mjs` para os fixtures negativos, as divergências de player e commits temporários reais; a reprodução do corpus inicial continua coberta por `node scripts/test-migration-baseline.mjs`.
 
+## Decisao de aceite em 30/10/2026
+
+O mantenedor definiu que a comparacao do HTML compilado e montado no browser
+e a evidencia principal do comportamento publicado. Use
+scripts/audit-publication-parity.py: compara os dist de cada revisao, confere
+SHA/buildId, compara o player montado com uma reconstrucao do DOM e bloqueia
+trafego externo e sintese. Hash diferente no compilador/extrator e proveniencia
+a explicar, nao prova de drift publicado.
+
+A auditoria nao substitui a comparacao historica do catalogo: ordem, addedAt
+e proveniencia Git devem ser verificados a parte. O andamento registrado em
+28/10 reportou zero diferencas de narracao/framing/selecao e DOM/capitulos
+em 18/18. Os commits abreviados daquele registro nao estao disponiveis na base
+local consultada em 30/10; nao declarar que a auditoria historica foi
+reexecutada. Ver ADR 0008 e acceptance-2026-10-30.md.
+
 ## Auditoria reproduzível de DOM e capítulos
 
 A instrumentação de auditoria preserva o espaço entre segmentos técnicos que o player divide no limite de 240 caracteres e remove ao montar as falas; ela não altera o player em produção.

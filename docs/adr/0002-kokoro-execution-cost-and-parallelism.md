@@ -2,6 +2,7 @@
 
 - **Estado:** Aceito
 - **Data:** 2026-10-22
+- **Atualizacao operacional:** 2026-10-30
 - **Escopo:** geração de áudio em `.github/workflows/kokoro-audio.yml`, concorrência e filtros de execução
 
 ## Contexto observado
@@ -16,6 +17,15 @@ A medição histórica de Bulkhead [#39823281725](https://github.com/joaovpiment
 - Preservar filtros de execução: código/CSS podem fazer deploy sem TTS. A síntese automática genérica (incluindo artigos novos) está congelada. Exceção autorizada: atualizar somente MP3 de artigos **existentes** cujo conteúdo de fala/idiomas/aliases mudou, após deploy Pages, com job por slug, backup e `replace_existing=true`.
 - **Release `tts-<slug>` existente:** skip antes de criar job pesado e conferir novamente antes de publicar. Substituição requer `mode=publish` e `replace_existing=true` explicitamente informados no GitHub Actions.
 - `mode=compare` usa amostras curtas e reutiliza a mesma sessão ONNX; diferenças entre 96/128/160 kbps devem partir do **mesmo WAV**, evitando inferência redundante.
+
+## Retomada seletiva autorizada (30/10/2026)
+
+O mantenedor autorizou reativar a excecao para atualizar somente artigos
+existentes cuja fala mudou, depois do deploy Pages em main, com um job por
+slug, backup da Release e substituicao pareada. Dispatch manual, backfill,
+compare manual, artigos novos e selecao de pauta continuam desabilitados.
+Esta mudanca de politica nao executou sintese; a integracao e o proximo Pages
+deploy validarao os callers.
 
 ## Consequências
 

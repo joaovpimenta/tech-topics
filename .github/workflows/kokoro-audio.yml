@@ -78,10 +78,9 @@ permissions:
 
 jobs:
   select:
-    # Frozen for all manual, backfill and new-article synthesis.
-    # Restricted exception: edited existing articles, on main after Pages,
-    # selected from their actual spoken-language diff.
-    if: ${{ inputs.generate_audio == true && false && inputs.refresh_existing == true && github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.before_sha != '' && inputs.after_sha != '' && inputs.expected_build_id != '' && inputs.replace_existing == true }}
+    # Only refresh changed speech in an existing article after a successful
+    # Pages deploy on main. Manual, backfill and new-article synthesis remain off.
+    if: ${{ inputs.generate_audio == true && inputs.refresh_existing == true && github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.before_sha != '' && inputs.after_sha != '' && inputs.expected_build_id != '' && inputs.replace_existing == true }}
     name: Select article(s)
     runs-on: ubuntu-latest
     outputs:

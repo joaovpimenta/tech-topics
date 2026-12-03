@@ -1,9 +1,4 @@
-> **Pausa seletiva:** todos os disparos manuais, backfills e síntese
-> de artigos novos continuam bloqueados. Exceção editorial autorizada:
-> quando um artigo existente muda sua fala (texto, `lang`, `data-tts-say`),
-> o Pages faz deploy e regenera somente o MP3 e `chapters.json` daquele slug. O lote antigo [#39883809928](https://github.com/joaovpimenta/tech-topics/actions/runs/39883809928)
-> usa um commit anterior e **não é afetado retroativamente**. Para retomar
-> novas gerações, é necessária instrução explícita e remoção do bloqueio.
+> **Politica vigente (30/10/2026):** a retomada seletiva foi autorizada. Disparos manuais, backfills e sintese automatica de artigos novos continuam bloqueados. A excecao autorizada e: quando um artigo existente muda sua fala (texto, lang, data-tts-say), o Pages faz deploy e regenera somente o MP3 e chapters.json daquele slug. O lote antigo #39883809928 usa um commit anterior e nao e afetado retroativamente. Para ampliar essa politica, e necessaria nova instrucao explicita.
 
 # Kokoro Dora — narração automática e manual com PT-BR + inglês
 
@@ -91,8 +86,10 @@ nativo do Kokoro.
 
 O build público compila o catálogo `html-v1` e os artigos HTML diretamente das
 fontes Markdown; fontes individuais e `content/articles/index.json` não entram
-no pacote. Leituras JSON ficam restritas a revisões históricas no comparador de
-migração e à inspeção de artefatos de rollback. Todos os jobs de efeito permanecem congelados por condições globais `false`.
+no pacote. Leituras JSON ficam restritas a revisoes historicas no comparador de
+migracao e a inspecao de artefatos de rollback. A unica geracao automatica
+reativada e a atualizacao seletiva de artigos existentes cuja fala mudou,
+apos deploy Pages bem-sucedido em main.
 
 Nas execuções `push` e `workflow_dispatch`, a workflow [Pages](../.github/workflows/pages.yml)
 resolve o SHA do run mais recente na `main` cujo job `Deploy GitHub Pages`
@@ -101,11 +98,10 @@ revisão é ancestral do SHA atual e usa esse ponto como início do diff. Dispat
 de revisão diferente ou ultrapassada, SHA ausente/zerado ou SHA fora da história
 atual bloqueia a validação e o deploy.
 
-Depois que uma mudança aprovada reativar os efeitos, a workflow chama
-[Publish Tech Topics audio (Kokoro Dora)](../.github/workflows/kokoro-audio.yml)
-**após o deploy bem-sucedido na `main`**. Somente novos slugs do inventário
-compartilhado `content/articles/*.md` são candidatos; mudanças em artigos existentes não refazem áudios. No estado atual,
-os cálculos continuam ativos, mas os jobs de efeito permanecem congelados.
+A excecao reativada chama a workflow de audio somente apos deploy Pages
+bem-sucedido em main. Ela atualiza artigos existentes cuja fala mudou; slug
+novo, mudanca visual ou metadata nao cria sintese automatica.
+
 Com catálogo `html-v1`, o adapter Python lê o HTML compilado do artefato
 validado e confere o SHA de fonte, o `buildId` e os envelopes antes de qualquer
 trabalho. A leitura histórica JSON permanece disponível para comparação e
@@ -334,29 +330,25 @@ guarda a Release antiga em Artifact por 90 dias; publica juntos MP3 e
 workflow_dispatch, backfill nem geração de novos artigos. Acompanhe
 [issue #75](https://github.com/joaovpimenta/tech-topics/issues/75).
 
-### Congelamento de efeitos durante a migração Markdown
+### Retomada seletiva de efeitos apos a migracao Markdown
 
-Pages expõe `generate_audio` e `advance_topic`; Kokoro expõe `generate_audio`
-e a fila expõe `advance_topic`, todos como booleanos com default `false`. O
-caller Pages envia explicitamente `false`. Durante a migração, uma condição
-global literal `false` nos jobs de
-efeito bloqueia qualquer entrada, inclusive `workflow_dispatch`, `issue_comment`
-e `workflow_call`; informar `true` não pode liberar o job. A validação, o
-deploy e os cálculos de inventário e alterações narráveis continuam ocorrendo.
-Falhas desses gates continuam falhando o job de validação e, portanto, não
-chegam ao deploy.
+Pages expoe generate_audio e advance_topic; Kokoro expoe generate_audio
+e a fila expoe advance_topic, todos com default false. Em 30/10/2026, o
+mantenedor autorizou reativar somente a excecao seletiva para artigos
+existentes: apos deploy Pages em main, o detector de fala seleciona slugs
+cujo texto, idioma ou alias narravel mudou. Cada job guarda a Release anterior
+e substitui MP3 + chapters.json v2 juntos. Os defaults false permanecem;
+o caller Pages so passa generate_audio: true nessa rota aprovada.
 
-Ao restaurar permissões, primeiro revise e remova a condição global apenas em
-uma mudança aprovada, preserve os defaults `false` e confira que todos os
-callers passam as flags explicitamente. Audite runs anteriores à mudança e
-jobs ainda em voo no painel Actions; não use rerun de uma execução antiga,
-pois ela executa a definição de workflow associada à revisão original. Cancele
-ou aguarde os jobs em voo antes da retomada e reconcilie Releases e fila em
-leitura. Os workflows de seleção e Kokoro deixaram de constar em
-`paths-ignore` de Pages para que mudanças na política sejam propagadas; as
-condições globais seguem sendo a barreira efetiva. O gate de deploy real fica
-pendente até a integração autorizada e uma execução Pages posterior.
+workflow_dispatch, backfill, A/B compare manual e audio de artigo novo
+continuam bloqueados. A selecao editorial permanece congelada. O job so e
+elegivel quando recebe refresh_existing=true, evento push em main, SHAs
+e buildId verificados e replace_existing=true. Validacao, comparacao do
+HTML produzido e deploy antecedem qualquer efeito. Nao use rerun de execucao
+antiga: ela roda o YAML do commit original. Nenhum job de sintese foi
+disparado por esta autorizacao; o proximo deploy Pages validara a configuracao
+integrada.
 
 ## Inventário do piloto v2
 
-Os leitores aceitam fontes planas e `articles/<slug>/article.md` durante o [piloto #143](specs/article-v2-pilot.md). Rename, capa, links ou sumário não equivalem a mudança de fala. O gate global de síntese continua desligado, e capítulos/MP3 existentes são consultados apenas em leitura para a auditoria.
+Os leitores aceitam fontes planas e `articles/<slug>/article.md` durante o [piloto #143](specs/article-v2-pilot.md). Rename, capa, links ou sumário não equivalem a mudança de fala. O refresh seletivo de fala existente esta reativado; MP3/capitulos so mudam quando o detector encontra uma alteracao narravel apos deploy.
