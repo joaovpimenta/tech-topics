@@ -34,13 +34,13 @@ async function expectFailure(args, pattern) {
 
   const result = await run(process.execPath, [
     composer,
-    "--topic", "Circuit Breaker",
+    "--topic", "Pauta fictícia do teste de composição",
     "--task", "explain-concept",
     "--framework", "distributed-systems",
     "--framework", "backend",
     "--depth", "advanced"
   ], { cwd: root });
-  assert.match(result.stdout, /content\/articles\/circuit-breaker\.md/);
+  assert.match(result.stdout, /content\/articles\/pauta-ficticia-do-teste-de-composicao\.md/);
   assert.match(result.stdout, /Lente de domínio: Sistemas distribuídos/);
   assert.match(result.stdout, /Lente de domínio: Backend/);
   assert.doesNotMatch(result.stdout, /Lente de domínio: Observabilidade/);
