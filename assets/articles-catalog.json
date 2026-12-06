@@ -1,5 +1,26 @@
 [
   {
+    "slug": "backpressure-em-streams-e-filas",
+    "publishedAt": "2026-12-06",
+    "addedAt": "",
+    "title": "Backpressure: ajustar a produção à capacidade do consumidor",
+    "category": "Sistemas distribuídos · Mensageria",
+    "date": "6 de dezembro de 2026",
+    "read": "24 min de leitura",
+    "image": "assets/backpressure-em-streams-e-filas/backpressure-em-streams-e-filas-cover.jpg",
+    "alt": "Aquarela editorial de uma oficina de encadernação iluminada: à esquerda, um impressor em avental azul-acinzentado pausa segurando uma pilha de cadernos de papel; ao centro, uma bandeja estreita entre duas bancadas está quase cheia com três pilhas de cadernos; à direita, uma encadernadora em avental verde-oliva costura um livro de lombada em tom ferrugem e ergue a palma da mão para pedir pausa, com três elipses e uma seta da direita para a esquerda pretas tracejadas sobrepostas.",
+    "excerpt": "Um guia técnico sobre backpressure em streams e filas: demanda explícita, buffers finitos, propagação entre estágios, políticas de perda e contraste com load shedding.",
+    "dek": "Como sinais de demanda, buffers limitados, controle por crédito e políticas de transbordamento impedem que produtores rápidos saturem consumidores lentos em streams e filas.",
+    "opening": "Na oficina de encadernação iluminada pela janela lateral, o impressor segura uma pilha recém-dobrada de cadernos de papel e pergunta ao colega da mesa vizinha se pode empurrá-la logo para a bandeja estreita de passagem entre as bancadas, já tomada quase até a borda por cadernos à espera. A encadernadora interrompe a costura de um volume, ergue a palma da mão aberta em direção ao impressor e responde que amontoar folhas no chão não acelera a agulha nem o fio de linho. O impressor insiste se parar a prensa por alguns instantes não desperdiça o ritmo da manhã, e ela explica com calma que esperar até dois livros costurados liberarem espaço na bandeja mantém todas as páginas intactas e a oficina em cadência constante. Em software, backpressure é exatamente esse sinal vindo de quem consome de volta para quem produz: em vez de empilhar dados sem limite até o colapso ou jogar trabalho fora apenas no desespero, streams e filas finitas propagam capacidade disponível para que o ritmo de entrada acompanhe o que o destino consegue realmente processar.",
+    "tags": [
+      "mensageria",
+      "sistemas-distribuidos",
+      "resiliencia",
+      "desempenho"
+    ],
+    "level": "intermediario"
+  },
+  {
     "slug": "seis-estilos-de-api-rest-graphql-grpc-webhooks-sse-websockets",
     "publishedAt": "2026-10-19",
     "addedAt": "2026-10-19T21:50:47-03:00",
