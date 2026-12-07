@@ -148,8 +148,6 @@ def main():
     git("merge-base", "--is-ancestor", args.before, args.after)
     before_lock = git("rev-parse", f"{args.before}:package-lock.json")
     after_lock = git("rev-parse", f"{args.after}:package-lock.json")
-    if before_lock != after_lock:
-        raise ValueError("package-lock.json divergiu; toolchains não podem ser compartilhadas")
     if not (ROOT / "node_modules").is_dir():
         raise ValueError("node_modules ausente")
     # Ensure installed dependencies correspond to the exact committed lockfile.
@@ -161,7 +159,12 @@ def main():
         worktree = Path(temp) / "before"
         try:
             subprocess.run(["git", "worktree", "add", "--detach", str(worktree), args.before], cwd=ROOT, check=True)
-            (worktree / "node_modules").symlink_to(ROOT / "node_modules", target_is_directory=True)
+            if before_lock == after_lock:
+                (worktree / "node_modules").symlink_to(ROOT / "node_modules", target_is_directory=True)
+            else:
+                # Rebuild the deployed revision with its own locked dependency tree.
+                subprocess.run(["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+                               cwd=worktree, check=True)
             subprocess.run(["node", "scripts/build-site.mjs"], cwd=worktree, check=True)
             baseline = verify_dist(worktree, args.before)
             with sync_playwright() as playwright:
