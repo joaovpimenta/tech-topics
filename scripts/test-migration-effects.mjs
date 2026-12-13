@@ -29,7 +29,7 @@ function jobCondition(yaml, name) {
 
 function evaluate(expression, context) {
   const js = expression.replace(/\b(inputs|github|needs)(\.[A-Za-z_][\w.]*)/g, (_, root, tail) => `context.${root}${tail.slice(1).split(".").map(key => `?.${key}`).join("")}`);
-  return Function("context", "contains", `return (${js});`)(context, (value, part) => String(value ?? "").includes(part));
+  return Function("context", "toJSON", "contains", `return (${js});`)(context, JSON.stringify, (value, part) => String(value ?? "").includes(part));
 }
 
 function actionContext(eventName, { generateAudio, advanceTopic, comment = "", refreshExisting = false } = {}) {
@@ -65,15 +65,13 @@ for (const callerEvent of callerEvents) {
         comment: "<!-- tech-topics:candidates:v1 -->",
         refreshExisting: callerEvent === "push" || callerEvent === "workflow_call",
       });
-      const effects = { audioMatrix: 0, model: 0, synthesis: 0, backup: 0, upload: 0, queueSelection: 0, selectionComment: 0 };
+      const effects = { audioMatrix: 0, model: 0, synthesis: 0, backup: 0, upload: 0 };
 
       for (const job of ["publish-audio", "republish-edited-audio"]) {
         if (evaluate(jobCondition(pages, job), context)) effects.audioMatrix++;
       }
-      if (evaluate(jobCondition(pages, "select-next-topic"), context)) {
-        effects.queueSelection++;
-        effects.selectionComment++;
-      }
+      assert.equal(evaluate(jobCondition(pages, "select-next-topic"), context), eventName === "push");
+      assert.equal(evaluate(jobCondition(queue, "select"), context), eventName === "issue_comment" || advanceTopic);
       if (evaluate(jobCondition(audio, "select"), context) && evaluate(jobCondition(audio, "audio"), context)) {
         effects.audioMatrix++;
         effects.model++;
@@ -81,11 +79,7 @@ for (const callerEvent of callerEvents) {
         effects.backup++;
         effects.upload++;
       }
-      if (evaluate(jobCondition(queue, "select"), context)) {
-        effects.queueSelection++;
-        effects.selectionComment++;
-      }
-      assert.deepEqual(effects, { audioMatrix: 0, model: 0, synthesis: 0, backup: 0, upload: 0, queueSelection: 0, selectionComment: 0 }, `${callerEvent} flags=${generateAudio}/${advanceTopic}`);
+      assert.deepEqual(effects, { audioMatrix: 0, model: 0, synthesis: 0, backup: 0, upload: 0 }, `${callerEvent} flags=${generateAudio}/${advanceTopic}`);
     }
   }
 }
@@ -125,13 +119,26 @@ for (const missingOrString of [undefined, "false", "true", "1", null]) {
   assert.equal(evaluate(jobCondition(queue, "select"), context), false);
 }
 
-for (const comment of ["<!-- tech-topics:candidates:v1 -->", "not a queue command"]) {
-  const context = actionContext("issue_comment", { generateAudio: true, advanceTopic: true, comment });
-  assert.equal(evaluate(jobCondition(queue, "select"), context), false);
-}
+const commentContext = actionContext("issue_comment", { comment: "<!-- tech-topics:candidates:v1 -->" });
+const select = jobCondition(queue, "select");
+assert.equal(evaluate(select, commentContext), true);
+commentContext.github.event.issue.number = 22;
+assert.equal(evaluate(select, commentContext), false);
+commentContext.github.event.issue.number = 21;
+commentContext.github.event.comment.user.login = "outsider";
+assert.equal(evaluate(select, commentContext), false);
+assert.equal(evaluate(select, actionContext("issue_comment")), false);
+const push = actionContext("push", { refreshExisting: true, advanceTopic: true });
+push.needs.validate.outputs.new_article_slugs = "[]";
+assert.equal(evaluate(jobCondition(pages, "select-next-topic"), push), false);
+push.inputs.expected_source_sha = "stale";
+assert.equal(evaluate(select, push), false);
+push.inputs.expected_source_sha = push.github.sha;
+push.inputs.expected_build_id = "";
+assert.equal(evaluate(select, push), false);
 
 assert.match(pages, /generate_audio:[\s\S]*?default: false/);
-assert.match(pages, /advance_topic:[\s\S]*?default: false/);
+assert.match(pages, /advance_topic: true/);
 assert.match(audio, /generate_audio:[\s\S]*?default: false/);
 assert.match(audio, /needs: select\n\s+if: needs\.select\.outputs\.slugs != '\[\]'/);
 assert.match(queue, /advance_topic:[\s\S]*?default: false/);
@@ -174,4 +181,4 @@ assert.ok(pagePathFilters.indexOf("!generation/**") < pagePathFilters.indexOf("g
   "runtime taxonomy must re-include after the generation exclusion");
 assert.match(pagePathFilters, /"!\.github\/workflows\/validate\.yml"/);
 assert.doesNotMatch(pagePathFilters, /!.*(?:kokoro-audio|select-next-topic)/);
-console.log("PASS: actual workflow conditions block every migration side effect across flag combinations and events");
+console.log("PASS: actual workflow conditions allow editorial selection and block audio across events");
