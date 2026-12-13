@@ -21,11 +21,6 @@ on:
         type: boolean
         required: false
         default: false
-      advance_topic:
-        description: "Advance the editorial queue (frozen during Markdown migration)"
-        type: boolean
-        required: false
-        default: false
 
 permissions:
   contents: read
@@ -235,7 +230,6 @@ jobs:
   select-next-topic:
     name: Select next editorial topic after deploy
     if: >-
-      inputs.advance_topic == true && false &&
       github.event_name == 'push' &&
       needs.validate.outputs.article_build_id != '' &&
       needs.validate.outputs.new_article_slugs != '' &&
@@ -246,6 +240,6 @@ jobs:
       issues: write
     uses: ./.github/workflows/select-next-topic.yml
     with:
-      advance_topic: false
+      advance_topic: true
       expected_source_sha: ${{ github.sha }}
       expected_build_id: ${{ needs.validate.outputs.article_build_id }}
