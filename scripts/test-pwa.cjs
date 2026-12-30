@@ -548,7 +548,11 @@ async function testOrdering() {
     createElementNS: element,
     elementFromPoint() { return hovered; },
     addEventListener(type, listener) { docListeners[type] = listener; },
-    querySelector(selector) { if (!nodes.has(selector)) nodes.set(selector, element()); return nodes.get(selector); }
+    querySelector(selector) {
+      if (selector === "#search-suggestions") return null; // The archive also works without the popup.
+      if (!nodes.has(selector)) nodes.set(selector, element());
+      return nodes.get(selector);
+    }
   };
   const records = [
     { slug: "old", publishedAt: "2026-09-10", title: "Antigo", image: "assets/old.jpg", excerpt: "Introdução", category: "Arquitetura" },
@@ -585,6 +589,7 @@ async function testOrdering() {
     }
   };
   vm.runInNewContext(readFileSync("cards.js", "utf8"), cardContext);
+  vm.runInNewContext(readFileSync("search.js", "utf8"), cardContext);
   vm.runInNewContext(readFileSync("app.js", "utf8"), cardContext);
   await new Promise(setImmediate);
   const urls = () => nodes.get("#recent-list").children.map(card => card.children[0].href);
@@ -607,6 +612,12 @@ async function testOrdering() {
   search.value = "Antigo";
   search.listeners.input();
   assert.deepEqual(urls(), ["old/"]);
+  search.value = "concordar   DESCRICAO";
+  search.listeners.input();
+  assert.deepEqual(urls(), ["newest/"], "terms can span opening and deck, regardless of accent or order");
+  search.value = "novo";
+  search.listeners.input();
+  assert.deepEqual(urls(), ["newest/", "new/"], "archive keeps publication order, even when another title ranks first");
   search.value = "";
   search.listeners.input();
 

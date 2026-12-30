@@ -11,7 +11,6 @@ const emptyState = document.querySelector("#empty-state");
 const loadMore = document.querySelector("#load-more");
 const quickActions = document.querySelector("#article-quick-actions");
 const shareStatus = document.querySelector("#share-status");
-const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
 const BATCH_SIZE = 6;
 let visibleCount = BATCH_SIZE;
 let observer;
@@ -28,12 +27,8 @@ function renderBatch() {
 }
 
 function renderArchive() {
-  const query = normalize(searchInput.value.trim());
-  matching = articles.filter(article => {
-    const tags = [...(article.tags || []), ...(article.tagLabels || [])];
-    const metadata = [article.level, article.series, ...(article.prerequisites || [])];
-    return normalize([article.title, article.category, article.excerpt, article.dek, ...tags, ...metadata].join(" ")).includes(query);
-  });
+  const query = searchInput.value.trim();
+  matching = query ? window.TechTopicsSearch.filterArticles(query) : articles;
   list.replaceChildren();
   visibleCount = 0;
   count.textContent = query
@@ -55,7 +50,7 @@ async function loadArticles() {
     articles.splice(0, articles.length, ...valid);
     articles.sort((a, b) => String(b.publishedAt || "").localeCompare(String(a.publishedAt || "")) ||
       (Date.parse(b.addedAt) || 0) - (Date.parse(a.addedAt) || 0) || a.slug.localeCompare(b.slug));
-    window.TechTopicsSearch?.setArticles(articles);
+    window.TechTopicsSearch.setArticles(articles);
     renderArchive();
     if (!articles.length) {
       count.textContent = "0 artigos";

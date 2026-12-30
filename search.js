@@ -2,9 +2,6 @@
   "use strict";
   const input = document.querySelector("#search-input, #article-search-input");
   const panel = document.querySelector("#search-suggestions");
-  if (!input || !panel) return;
-
-  const container = input.closest(".top-search");
   const MAX_SUGGESTIONS = 5;
   const normalize = value => String(value || "").normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
@@ -30,8 +27,22 @@
             : category.includes(whole) ? 3
               : description.includes(whole) ? 4 : 5;
       return { article, index, rank };
-    }).filter(Boolean).sort((a, b) => a.rank - b.rank || a.index - b.index);
+    }).filter(Boolean);
   }
+
+  window.TechTopicsSearch = {
+    filterArticles(query) {
+      return match(query).map(result => result.article);
+    },
+    setArticles(records) {
+      articles = Array.isArray(records) ? records.filter(article =>
+        article && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(article.slug) &&
+        typeof article.title === "string" && typeof article.category === "string") : [];
+      if (input && panel) render();
+    }
+  };
+  if (!input || !panel) return;
+  const container = input.closest(".top-search");
 
   function articleUrl(article) {
     return new URL(siteBase + encodeURIComponent(article.slug) + "/", document.baseURI).href;
@@ -65,7 +76,8 @@
       return;
     }
 
-    const results = match(query);
+    // Rank only the shortcuts. The archive keeps publication order.
+    const results = match(query).sort((a, b) => a.rank - b.rank || a.index - b.index);
     const heading = document.createElement("p");
     heading.className = "search-suggestions-heading";
     heading.textContent = results.length
@@ -139,13 +151,4 @@
   window.addEventListener("resize", () => { if (!panel.hidden) place(); });
   window.addEventListener("scroll", () => { if (!panel.hidden) place(); }, { passive: true });
   window.visualViewport?.addEventListener("resize", () => { if (!panel.hidden) place(); });
-
-  window.TechTopicsSearch = {
-    setArticles(records) {
-      articles = Array.isArray(records) ? records.filter(article =>
-        article && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(article.slug) &&
-        typeof article.title === "string" && typeof article.category === "string") : [];
-      render();
-    }
-  };
 })();
