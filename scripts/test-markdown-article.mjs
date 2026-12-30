@@ -101,7 +101,27 @@ const alignedTable = await compileMarkdownArticle({
   source: `${source}\n| A | B |\n| :--- | ---: |\n| 1 | 2 |\n`,
   ...context
 });
-assert.match(alignedTable.slots.body, /class="article-table-scroll" tabindex="0" role="region" aria-label="[^"]+"><table><thead><tr><th align="left">A<\/th><th align="right">B<\/th>/);
+// Parser versions may preserve different whitespace between tags.
+const elements = node => node.childNodes.filter(child => child.tagName);
+const attribute = (node, name) => node.attrs.find(attr => attr.name === name)?.value;
+const hasHeaderA = node => node.tagName === "th" && nodeText(node) === "A";
+const table = findNode(parseFragment(alignedTable.slots.body), node => node.tagName === "table" && findNode(node, hasHeaderA));
+assert.ok(table, "table with aligned header A");
+const region = table.parentNode;
+assert.equal(attribute(region, "class"), "article-table-scroll");
+assert.equal(attribute(region, "tabindex"), "0");
+assert.equal(attribute(region, "role"), "region");
+assert.ok(attribute(region, "aria-label")?.trim());
+function rowCells(section) {
+  const rows = elements(section);
+  assert.deepEqual(rows.map(row => row.tagName), ["tr"]);
+  return elements(rows[0]).map(cell => [cell.tagName, nodeText(cell), attribute(cell, "align")]);
+}
+const sections = elements(table);
+assert.deepEqual(sections.map(section => section.tagName), ["thead", "tbody"]);
+assert.deepEqual(rowCells(sections[0]), [["th", "A", "left"], ["th", "B", "right"]]);
+assert.deepEqual(rowCells(sections[1]), [["td", "1", "left"], ["td", "2", "right"]]);
+
 const footnote = await compileMarkdownArticle({ source: `${source}\nUma nota[^x].\n\n[^x]: Texto da nota.\n`, ...context });
 assert.match(footnote.slots.body, /<sup><a href="#user-content-fn-x" id="user-content-fnref-x" data-footnote-ref="" aria-describedby="footnote-label">1<\/a><\/sup>/);
 assert.match(footnote.slots.body, /<section data-footnotes="" class="footnotes"><h2 class="sr-only" id="footnote-label">Footnotes<\/h2>/);
