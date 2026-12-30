@@ -9,9 +9,22 @@
   let articles = [];
   let opened = false;
 
+  function suggestionRank(phrase, title, tags, category, description) {
+    if (title.startsWith(phrase)) return 0;
+    if (title.includes(phrase)) return 1;
+    if (tags.includes(phrase)) return 2;
+    if (category.includes(phrase)) return 3;
+    return description.includes(phrase) ? 4 : 5;
+  }
+
+  function byRelevance(a, b) {
+    return a.rank - b.rank || a.index - b.index;
+  }
+
   function match(query) {
     const terms = normalize(query.trim()).split(/\s+/).filter(Boolean);
     if (!terms.length) return [];
+    const phrase = terms.join(" ");
     return articles.map((article, index) => {
       const title = normalize(article.title);
       const tags = normalize([...(article.tags || []), ...(article.tagLabels || [])].join(" "));
@@ -20,12 +33,7 @@
       const extras = normalize([article.level, article.series, ...(article.prerequisites || [])].join(" "));
       const searchable = [title, tags, category, description, extras].join(" ");
       if (!terms.every(term => searchable.includes(term))) return null;
-      const whole = terms.join(" ");
-      const rank = title.startsWith(whole) ? 0
-        : title.includes(whole) ? 1
-          : tags.includes(whole) ? 2
-            : category.includes(whole) ? 3
-              : description.includes(whole) ? 4 : 5;
+      const rank = suggestionRank(phrase, title, tags, category, description);
       return { article, index, rank };
     }).filter(Boolean);
   }
@@ -77,7 +85,7 @@
     }
 
     // Rank only the shortcuts. The archive keeps publication order.
-    const results = match(query).sort((a, b) => a.rank - b.rank || a.index - b.index);
+    const results = match(query).sort(byRelevance);
     const heading = document.createElement("p");
     heading.className = "search-suggestions-heading";
     heading.textContent = results.length

@@ -40,6 +40,11 @@ function renderArchive() {
   else loadMore.hidden = true;
 }
 
+function byPublication(a, b) {
+  return String(b.publishedAt || "").localeCompare(String(a.publishedAt || "")) ||
+    (Date.parse(b.addedAt) || 0) - (Date.parse(a.addedAt) || 0) || a.slug.localeCompare(b.slug);
+}
+
 async function loadArticles() {
   try {
     const response = await fetch("assets/articles-catalog.json" + publicationQuery, { cache: "no-store" });
@@ -49,8 +54,7 @@ async function loadArticles() {
     const valid = records.filter(article => article && typeof article.slug === "string" && typeof article.title === "string" && typeof article.image === "string");
     if (valid.length !== records.length) throw new Error("Catálogo incompleto");
     articles.splice(0, articles.length, ...valid);
-    articles.sort((a, b) => String(b.publishedAt || "").localeCompare(String(a.publishedAt || "")) ||
-      (Date.parse(b.addedAt) || 0) - (Date.parse(a.addedAt) || 0) || a.slug.localeCompare(b.slug));
+    articles.sort(byPublication);
     if (canSearch) window.TechTopicsSearch.setArticles(articles);
     renderArchive();
     if (!articles.length) {
