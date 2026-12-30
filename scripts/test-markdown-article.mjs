@@ -111,7 +111,7 @@ const region = table.parentNode;
 assert.equal(attribute(region, "class"), "article-table-scroll");
 assert.equal(attribute(region, "tabindex"), "0");
 assert.equal(attribute(region, "role"), "region");
-assert.ok(attribute(region, "aria-label")?.trim());
+assert.equal(attribute(region, "aria-label"), "Tabela; use a rolagem horizontal para consultar todas as colunas");
 function rowCells(section) {
   const rows = elements(section);
   assert.deepEqual(rows.map(row => row.tagName), ["tr"]);
