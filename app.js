@@ -11,6 +11,7 @@ const emptyState = document.querySelector("#empty-state");
 const loadMore = document.querySelector("#load-more");
 const quickActions = document.querySelector("#article-quick-actions");
 const shareStatus = document.querySelector("#share-status");
+const canSearch = typeof window.TechTopicsSearch?.filterArticles === "function";
 const BATCH_SIZE = 6;
 let visibleCount = BATCH_SIZE;
 let observer;
@@ -27,7 +28,7 @@ function renderBatch() {
 }
 
 function renderArchive() {
-  const query = searchInput.value.trim();
+  const query = canSearch ? searchInput.value.trim() : "";
   matching = query ? window.TechTopicsSearch.filterArticles(query) : articles;
   list.replaceChildren();
   visibleCount = 0;
@@ -50,7 +51,7 @@ async function loadArticles() {
     articles.splice(0, articles.length, ...valid);
     articles.sort((a, b) => String(b.publishedAt || "").localeCompare(String(a.publishedAt || "")) ||
       (Date.parse(b.addedAt) || 0) - (Date.parse(a.addedAt) || 0) || a.slug.localeCompare(b.slug));
-    window.TechTopicsSearch.setArticles(articles);
+    if (canSearch) window.TechTopicsSearch.setArticles(articles);
     renderArchive();
     if (!articles.length) {
       count.textContent = "0 artigos";
@@ -87,7 +88,13 @@ function articleCatalogEntries(catalog) {
   return catalog.articles;
 }
 
-searchInput.addEventListener("input", renderArchive);
+if (canSearch) {
+  searchInput.addEventListener("input", renderArchive);
+} else {
+  searchInput.disabled = true;
+  status.textContent = "Busca indisponível. Exibindo todos os artigos.";
+  status.hidden = false;
+}
 loadMore.addEventListener("click", renderBatch);
 if ("IntersectionObserver" in window) {
   observer = new IntersectionObserver(entries => {

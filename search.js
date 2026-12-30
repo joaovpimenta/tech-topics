@@ -37,7 +37,7 @@
     setArticles(records) {
       articles = Array.isArray(records) ? records.filter(article =>
         article && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(article.slug) &&
-        typeof article.title === "string" && typeof article.category === "string") : [];
+        typeof article.title === "string") : [];
       if (input && panel) render();
     }
   };
@@ -97,7 +97,7 @@
         title.textContent = article.title;
         const category = document.createElement("span");
         category.className = "search-suggestion-category";
-        category.textContent = article.category;
+        category.textContent = article.category || "";
         link.append(title, category);
         item.append(link);
         list.append(item);

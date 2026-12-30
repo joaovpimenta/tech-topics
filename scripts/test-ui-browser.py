@@ -150,7 +150,7 @@ def test_live_search_suggestions(browser, base):
 
 def test_all_search_results(browser, base):
     for width, path in ((390, "/"), (1280, "/transactional-outbox/")):
-        page = browser.new_page(viewport={"width": width, "height": 844}, reduced_motion="reduce")
+        page = browser.new_page(viewport={"width": width, "height": 844}, reduced_motion="reduce", service_workers="block")
         page.route("**/api.github.com/**", lambda route: route.abort())
         page.add_init_script("delete window.IntersectionObserver")
         try:
@@ -177,6 +177,11 @@ def test_all_search_results(browser, base):
                 more_cards.click()
             cards = page.locator("#recent-list h3 a").evaluate_all("links => links.map(a => a.href)")
             assert len(cards) == len(set(cards)) == count and set(suggestions) <= set(cards), (suggestions, cards)
+            page.route("**/search.js*", lambda route: route.abort())
+            page.reload(wait_until="domcontentloaded")
+            page.locator(".recent-item").first.wait_for(state="visible", timeout=20000)
+            assert page.locator("#search-input").is_disabled()
+            assert "Busca indisponível" in page.locator("#archive-status").inner_text()
         finally:
             page.close()
     print("PASS: the full archive includes every suggestion and the announced total after reload")

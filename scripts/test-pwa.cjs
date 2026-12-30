@@ -555,7 +555,7 @@ async function testOrdering() {
     }
   };
   const records = [
-    { slug: "old", publishedAt: "2026-09-10", title: "Antigo", image: "assets/old.jpg", excerpt: "Introdução", category: "Arquitetura" },
+    { slug: "old", publishedAt: "2026-09-10", title: "Antigo", image: "assets/old.jpg", excerpt: "Introdução" },
     { slug: "new", publishedAt: "2026-09-12", title: "Novo", image: "assets/new.jpg", excerpt: "Evolução", category: "Arquitetura", addedAt: "2026-09-12T09:00:00Z" },
     { slug: "newest", publishedAt: "2026-09-12", title: "Mais novo no mesmo dia", image: "assets/newest.jpg", excerpt: "Conceito", dek: "Descrição curta", opening: "Imagine um sistema distribuído em que dois serviços precisam concordar. A analogia inicial deve aparecer por inteiro na prévia.", category: "Arquitetura", addedAt: "2026-09-12T12:00:00Z" },
     { slug: "middle", publishedAt: "2026-09-11", title: "Intermediário", image: "assets/middle.jpg", excerpt: "Detalhes", category: "Arquitetura" }
@@ -611,7 +611,7 @@ async function testOrdering() {
   const search = nodes.get("#search-input");
   search.value = "Antigo";
   search.listeners.input();
-  assert.deepEqual(urls(), ["old/"]);
+  assert.deepEqual(urls(), ["old/"], "a card without a category remains searchable by title");
   search.value = "concordar   DESCRICAO";
   search.listeners.input();
   assert.deepEqual(urls(), ["newest/"], "terms can span opening and deck, regardless of accent or order");
