@@ -167,6 +167,8 @@ assert.equal(headings.length, 1, "explicit Unicode anchor becomes the target hea
 assert.ok(links.some(node => decodeURIComponent(node.attrs.find(attr => attr.name === "href").value) === "#âncora-antiga"), "Unicode fragment link resolves to the preserved ID");
 
 const mutate = (needle, replacement) => source.replace(needle, replacement);
+// Keep the link and its matching destination together when testing ownership of an ID.
+const withAnchor = id => source.replaceAll("âncora-antiga", id);
 const failures = [
   ["duplicate YAML key", mutate("category: Fundamentos", "title: Repetido\ncategory: Fundamentos"), /duplicate key|unique/i],
   ["unsafe YAML alias", mutate("tags: [markdown, seguranca]", "defaults: &defaults [markdown]\ntags: *defaults"), /alias|anchor/i],
@@ -193,11 +195,11 @@ const failures = [
   ["body h1 duplicates envelope hierarchy", mutate("## Uma seção", "# Uma seção"), /only h1/],
   ["raw HTML body h1 duplicates envelope hierarchy", mutate("Uma conversa começa com uma observação cotidiana e apresenta o conceito sem depender de outro bloco.", "Uma conversa começa com uma observação cotidiana e apresenta o conceito sem depender de outro bloco.\n\n<h1>Título duplicado</h1>"), /only h1/],
   ["nested raw HTML body h1 duplicates envelope hierarchy", mutate("<div class=\"article-callout\">", "<div class=\"article-callout\"><h1>Título duplicado</h1>"), /only h1/],
-  ["shell prefix ID recording-play", mutate("âncora-antiga", "recording-play"), /reserved|unsafe/],
+  ["shell prefix ID recording-play", withAnchor("recording-play"), /reserved|unsafe/],
   ["raw HTML shell ID recording-play", mutate("<div class=\"article-callout\">", '<p id="recording-play">Control</p>\n\n<div class="article-callout">'), /reserved|unsafe/],
-  ["reserved browser ID mixed case", mutate("âncora-antiga", "CurrentScript"), /reserved|unsafe/],
-  ["reserved browser ID NFKC fullwidth", mutate("âncora-antiga", "ｃｕｒｒｅｎｔＳｃｒｉｐｔ"), /reserved|unsafe/],
-  ["shell prefix ID NFKC fullwidth collision", mutate("âncora-antiga", "ｒｅｃｏｒｄｉｎｇ-play"), /reserved|unsafe/],
+  ["reserved browser ID mixed case", withAnchor("CurrentScript"), /reserved|unsafe/],
+  ["reserved browser ID NFKC fullwidth", withAnchor("ｃｕｒｒｅｎｔＳｃｒｉｐｔ"), /reserved|unsafe/],
+  ["shell prefix ID NFKC fullwidth collision", withAnchor("ｒｅｃｏｒｄｉｎｇ-play"), /reserved|unsafe/],
   ["image in opening prose", mutate("Uma conversa começa com uma observação cotidiana e apresenta o conceito sem depender de outro bloco.", "![Capa](../../assets/sample/cover.jpg) Uma conversa começa com uma observação cotidiana e apresenta o conceito sem depender de outro bloco."), /first prose paragraph cannot contain an image/],
   ["HTML script", mutate("<div class=\"article-callout\">", "<script>alert(1)</script>\n\n<div class=\"article-callout\">"), /forbidden|not allowed/i],
   ["event attribute", mutate("class=\"article-callout\"", "class=\"article-callout\" onclick=\"alert(1)\""), /event handler/],
@@ -251,9 +253,12 @@ for (const [name, invalidSource, expected] of failures) {
     return true;
   }, name);
 }
-await assert.rejects(() => compileMarkdownArticle({ source: mutate("âncora-antiga", "article-body"), ...context }), /reserved|unsafe/);
-await assert.rejects(() => compileMarkdownArticle({ source: mutate("âncora-antiga", "constructor"), ...context }), /reserved|unsafe/);
+await assert.rejects(() => compileMarkdownArticle({ source: withAnchor("article-body"), ...context }), /reserved|unsafe/);
+await assert.rejects(() => compileMarkdownArticle({ source: withAnchor("constructor"), ...context }), /reserved|unsafe/);
 await assert.rejects(() => compileMarkdownArticle({ source: mutate("#âncora-antiga", "#nao-existe"), ...context }), /fragment does not match/);
+const freeAnchor = await compileMarkdownArticle({ source: withAnchor("search-exemplos"), ...context });
+assert.match(freeAnchor.slots.body, /href="#search-exemplos"/);
+assert.match(freeAnchor.slots.body, /<h2 id="search-exemplos">/);
 const shellIds = new Set();
 const collectIds = node => { for (const attr of node.attrs ?? []) if (attr.name === "id") shellIds.add(attr.value); for (const child of node.childNodes ?? []) collectIds(child); };
 collectIds(parseFragment(fs.readFileSync(path.join(rootPath, "article.html"), "utf8")));
@@ -262,7 +267,7 @@ for (const filename of ["article.js", "audio.js", "speech.js"]) {
   for (const match of code.matchAll(/querySelector\(\s*["']#([\w-]+)["']\s*\)/g)) shellIds.add(match[1]);
 }
 for (const id of shellIds) {
-  await assert.rejects(() => compileMarkdownArticle({ source: mutate("âncora-antiga", id), ...context }), /reserved|unsafe/, `shell-owned ID ${id} cannot be claimed by content`);
+  await assert.rejects(() => compileMarkdownArticle({ source: withAnchor(id), ...context }), /reserved|unsafe/, `shell-owned ID ${id} cannot be claimed by content`);
 }
 await assert.rejects(() => compileMarkdownArticle({ source, sourcePath, rootPath, knownSlugs: context.knownSlugs, assetExists: context.assetExists }), /knownTags registry/);
 await assert.rejects(() => compileMarkdownArticle({ source: mutate("prerequisites: [base]", "prerequisites: [missing]"), ...context }), /unknown prerequisite slug/);
