@@ -180,19 +180,19 @@
       const width = inlineAnchor.getBoundingClientRect?.().width || 0;
       if (!width) return; // article controls are still hidden during loading
       const gap = Number.parseFloat(root.getComputedStyle?.(inlinePlayer)?.gap) || 5;
-      const controls = [button, inlinePrevious, inlineNext, inlineRate]
-        .filter(node => node && !node.hidden);
-      const defaults = [36, 22, 22, 52];
-      const used = controls.reduce((total, node) => {
-        const index = node === button ? 0 : node === inlineRate ? 3 : node === inlinePrevious ? 1 : 2;
-        return total + (node.getBoundingClientRect?.().width || defaults[index]);
-      }, 0);
+      const controls = [[button, 36], [inlinePrevious, 22], [inlineNext, 22], [inlineRate, 52]]
+        .filter(([node]) => node && !node.hidden);
+      const used = controls.reduce((total, [node, fallback]) =>
+        total + (node.getBoundingClientRect?.().width || fallback), 0);
+      // A CSS-hidden mobile source takes neither width nor a flex gap.
+      const sourceWidth = inlineSource?.getBoundingClientRect?.().width || 0;
+      const sourceSpace = sourceWidth ? sourceWidth + gap : 0;
       // Label lengths vary ("0:00", "1:25:00", "por trecho") and speed
       // labels vary ("1×", "1.25×", "2×"). Reserve a usable 56px seek track.
       const labels = (inlineElapsed?.textContent?.length || 4) +
         (inlineDuration?.textContent?.length || 5);
       const minTimeline = Math.max(120, Math.ceil(labels * 7) + 64);
-      const fits = width >= used + minTimeline + gap * controls.length + 2;
+      const fits = width >= used + sourceSpace + minTimeline + gap * controls.length + 2;
       inlineTimeline.hidden = !fits;
       inlinePlayer.classList.toggle("has-timeline", fits);
     }
