@@ -665,3 +665,35 @@ test("real Git commits preserve the full corpus across an equivalent mixed-sourc
       `all 18 articles must have empty events when source format and non-narrable test tags are the only changes: ${JSON.stringify(diffSummary)}`);
   } finally { await rm(repo, { recursive: true, force: true }); }
 });
+
+test("only the exact original JSON package can stand in for the migration baseline", async () => {
+  const { verifyMigrationArtifact, verifyMarkdownSiteArtifact } = await import("./lib/markdown-site-artifact.mjs");
+  const commit = "fca72c31fcb57ffe9741a2390a04c2035639e14a";
+  const checkout = await mkdtemp(path.join(process.cwd(), ".tmp-migration-original-"));
+  const output = path.join(checkout, "dist");
+  try {
+    execFileSync("git", ["clone", "--quiet", "--shared", "--no-checkout", ".", checkout]);
+    execFileSync("git", ["-c", "core.autocrlf=false", "checkout", "--quiet", "--detach", commit], { cwd: checkout });
+    const build = script => execFileSync(process.execPath, [`scripts/${script}.mjs`], { cwd: checkout });
+    build("build-site");
+    await assert.rejects(verifyMigrationArtifact(output, commit), /baseline/);
+    build("build-articles");
+    build("build-site");
+    const manifest = path.join(output, ".site-artifact.json");
+    const original = await readFile(manifest, "utf8");
+    const id = await verifyMigrationArtifact(output, commit);
+    assert.equal(id.sourceSha, commit);
+    assert.equal(id.fileCount, 73);
+    assert.match(id.buildId, /^[a-f0-9]{64}$/);
+    await assert.rejects(verifyMarkdownSiteArtifact(output, commit), /source SHA/);
+    await assert.rejects(verifyMigrationArtifact(output, sha("a")), /source SHA/);
+    await writeFile(manifest, original.trimEnd());
+    await assert.rejects(verifyMigrationArtifact(output, commit), /baseline/);
+    await writeFile(manifest, original);
+    await writeFile(path.join(output, "extra.json"), "{}");
+    await assert.rejects(verifyMigrationArtifact(output, commit), /unlisted/);
+    await rm(path.join(output, "extra.json"));
+    await writeFile(path.join(output, "article.js"), "// changed");
+    await assert.rejects(verifyMigrationArtifact(output, commit), /baseline/);
+  } finally { await rm(checkout, { recursive: true, force: true }); }
+});

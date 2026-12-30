@@ -29,8 +29,8 @@ const typeFor = file => file.endsWith(".js") ? "text/javascript" : file.endsWith
 async function main() {
   const { nativeDomUnitHash } = await import(pathToFileURL(path.join(__dirname, "lib", "migration-baseline.mjs")));
   const { instrumentSpeechBuildBlocks, spokenRunsSignature } = await import(pathToFileURL(path.join(__dirname, "lib", "migration-dom-signature.mjs")));
-  const { verifyMarkdownSiteArtifact } = await import(pathToFileURL(path.join(__dirname, "lib", "markdown-site-artifact.mjs")));
-  const distIdentity = await verifyMarkdownSiteArtifact(dist, sourceSha);
+  const { verifyMigrationArtifact } = await import(pathToFileURL(path.join(__dirname, "lib", "markdown-site-artifact.mjs")));
+  const distIdentity = await verifyMigrationArtifact(dist, sourceSha);
   let chromium;
   const playwrightPath = process.env.TECH_TOPICS_PLAYWRIGHT || "playwright";
   try { ({ chromium } = require(playwrightPath)); }

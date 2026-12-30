@@ -525,6 +525,24 @@ export async function verifyMarkdownSiteArtifact(directory, sourceSha) {
   return { sourceSha: manifest.sourceSha, buildId: manifest.buildId, fileCount: manifest.files.length };
 }
 
+// This JSON build predates sourceSha. Only DOM migration audits may use it.
+const originalJsonCommit = "fca72c31fcb57ffe9741a2390a04c2035639e14a";
+const originalJsonBuildId = "9a3c13e503234ef4e4e50bfeddfaa8280d0de519ba398e23ffb37aa9045b57e5";
+
+export async function verifyMigrationArtifact(directory, sourceSha) {
+  if (sourceSha !== originalJsonCommit) return verifyMarkdownSiteArtifact(directory, sourceSha);
+  const output = path.resolve(directory);
+  if (!await inspectManagedOutput(output)) throw new Error("Missing migration baseline package");
+  const manifest = JSON.parse(await readFile(path.join(output, artifactManifest), "utf8"));
+  if (manifest.version !== 1) return verifyMarkdownSiteArtifact(output, sourceSha);
+
+  const files = new Map();
+  for (const name of [artifactManifest, ...manifest.files]) files.set(name, await readFile(path.join(output, name)));
+  const buildId = computeMarkdownBuildId(files);
+  if (buildId !== originalJsonBuildId) throw new Error("Package bytes differ from the original migration baseline");
+  return { sourceSha, buildId, fileCount: manifest.files.length };
+}
+
 export function buildMarkdownSiteArtifact({ root, destination = path.join(root, "dist"), sourceSha } = {}) {
   return buildMarkdownPackage({ root, destination, sourceSha, production: true });
 }
