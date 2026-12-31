@@ -148,6 +148,45 @@ def test_live_search_suggestions(browser, base):
         page.close()
 
 
+def test_all_search_results(browser, base):
+    for width, path in ((390, "/"), (1280, "/transactional-outbox/")):
+        page = browser.new_page(viewport={"width": width, "height": 844}, reduced_motion="reduce", service_workers="block")
+        page.route("**/api.github.com/**", lambda route: route.abort())
+        page.add_init_script("delete window.IntersectionObserver")
+        try:
+            page.goto(base + path, wait_until="domcontentloaded")
+            query = "sistemas log"
+            page.locator("#search-input, #article-search-input").fill(query)
+            more = page.locator(".search-suggestions-more")
+            count = int(more.inner_text().split()[3])
+            suggestions = page.locator(".search-suggestion-link").evaluate_all("links => links.map(a => a.href)")
+            assert len(suggestions) == min(5, count)
+            if width == 390:
+                more.click()
+            else:
+                more.press("Enter")
+            page.wait_for_url("**/index.html?q=*")
+            page.reload(wait_until="domcontentloaded")
+            page.locator("#recent-list[aria-busy=false]").wait_for(state="attached")
+            assert page.locator("#search-input").input_value() == query
+            assert page.locator("#article-count").inner_text().startswith(f"{count} de ")
+            more_cards = page.locator("#load-more")
+            for _ in range(count):
+                if more_cards.is_hidden():
+                    break
+                more_cards.click()
+            cards = page.locator("#recent-list h3 a").evaluate_all("links => links.map(a => a.href)")
+            assert len(cards) == len(set(cards)) == count and set(suggestions) <= set(cards), (suggestions, cards)
+            page.route("**/search.js*", lambda route: route.abort())
+            page.reload(wait_until="domcontentloaded")
+            page.locator(".recent-item").first.wait_for(state="visible", timeout=20000)
+            assert page.locator("#search-input").is_disabled()
+            assert "Busca indisponível" in page.locator("#archive-status").inner_text()
+        finally:
+            page.close()
+    print("PASS: the full archive includes every suggestion and the announced total after reload")
+
+
 def test_archive_extremes(browser, base):
     page = browser.new_page(viewport={'width': 1280, 'height': 900})
     page.add_init_script("""(() => {
@@ -576,6 +615,7 @@ if __name__ == "__main__":
                 base = f"http://127.0.0.1:{server.server_port}"
                 test_responsive_archive(browser, base)
                 test_live_search_suggestions(browser, base)
+                test_all_search_results(browser, base)
                 test_archive_extremes(browser, base)
                 test_responsive_article_header(browser, base)
                 test_diagrams_fit_viewport(browser, base)

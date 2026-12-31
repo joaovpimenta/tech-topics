@@ -11,7 +11,7 @@ const emptyState = document.querySelector("#empty-state");
 const loadMore = document.querySelector("#load-more");
 const quickActions = document.querySelector("#article-quick-actions");
 const shareStatus = document.querySelector("#share-status");
-const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+const canSearch = typeof window.TechTopicsSearch?.filterArticles === "function";
 const BATCH_SIZE = 6;
 let visibleCount = BATCH_SIZE;
 let observer;
@@ -28,12 +28,8 @@ function renderBatch() {
 }
 
 function renderArchive() {
-  const query = normalize(searchInput.value.trim());
-  matching = articles.filter(article => {
-    const tags = [...(article.tags || []), ...(article.tagLabels || [])];
-    const metadata = [article.level, article.series, ...(article.prerequisites || [])];
-    return normalize([article.title, article.category, article.excerpt, article.dek, ...tags, ...metadata].join(" ")).includes(query);
-  });
+  const query = canSearch ? searchInput.value.trim() : "";
+  matching = query ? window.TechTopicsSearch.filterArticles(query) : articles;
   list.replaceChildren();
   visibleCount = 0;
   count.textContent = query
@@ -42,6 +38,11 @@ function renderArchive() {
   emptyState.hidden = matching.length > 0 || articles.length === 0;
   if (articles.length) renderBatch();
   else loadMore.hidden = true;
+}
+
+function byPublication(a, b) {
+  return String(b.publishedAt || "").localeCompare(String(a.publishedAt || "")) ||
+    (Date.parse(b.addedAt) || 0) - (Date.parse(a.addedAt) || 0) || a.slug.localeCompare(b.slug);
 }
 
 async function loadArticles() {
@@ -53,9 +54,8 @@ async function loadArticles() {
     const valid = records.filter(article => article && typeof article.slug === "string" && typeof article.title === "string" && typeof article.image === "string");
     if (valid.length !== records.length) throw new Error("Catálogo incompleto");
     articles.splice(0, articles.length, ...valid);
-    articles.sort((a, b) => String(b.publishedAt || "").localeCompare(String(a.publishedAt || "")) ||
-      (Date.parse(b.addedAt) || 0) - (Date.parse(a.addedAt) || 0) || a.slug.localeCompare(b.slug));
-    window.TechTopicsSearch?.setArticles(articles);
+    articles.sort(byPublication);
+    if (canSearch) window.TechTopicsSearch.setArticles(articles);
     renderArchive();
     if (!articles.length) {
       count.textContent = "0 artigos";
@@ -92,7 +92,13 @@ function articleCatalogEntries(catalog) {
   return catalog.articles;
 }
 
-searchInput.addEventListener("input", renderArchive);
+if (canSearch) {
+  searchInput.addEventListener("input", renderArchive);
+} else {
+  searchInput.disabled = true;
+  status.textContent = "Busca indisponível. Exibindo todos os artigos.";
+  status.hidden = false;
+}
 loadMore.addEventListener("click", renderBatch);
 if ("IntersectionObserver" in window) {
   observer = new IntersectionObserver(entries => {
