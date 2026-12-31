@@ -29,7 +29,11 @@ Abertura do artigo.
 
 Texto.
 `;
-const result = await compileMarkdownArticle({source, sourcePath:'articles/teste/article.md', knownTags:new Set(['resiliencia']), knownSlugs:new Set(['teste']), assetExists: () => true});
+const compileFixture = source => compileMarkdownArticle({
+  source, sourcePath: 'articles/teste/article.md',
+  knownTags: new Set(['resiliencia']), knownSlugs: new Set(['teste']), assetExists: () => true
+});
+const result = await compileFixture(source);
 assert.equal(result.metadata.slug, 'teste');
 assert.equal(result.metadata.title, 'Título');
 assert.equal(result.headingAnchor, 'título');
@@ -38,6 +42,11 @@ assert.match(result.slots.body, /^<p>Abertura/);
 assert.match(result.slots.body, /<nav aria-label="Neste artigo"/);
 assert.match(result.slots.body, /id="seção"/);
 assert.match(result.slots.body, /name="alias"/);
+await assert.rejects(() => compileFixture(source.replaceAll('alias', 'search-suggestions')), /reserved|unsafe/);
+await assert.rejects(() => compileFixture(source.replace('## Seção', '## Search Suggestions')), /reserved/);
+const freeAlias = await compileFixture(source.replaceAll('alias', 'search-exemplos'));
+assert.match(freeAlias.slots.body, /name="search-exemplos"/);
+assert.match(freeAlias.slots.body, /href="#search-exemplos"/);
 await assert.rejects(() => compileMarkdownArticle({ source: source.replace('formatVersion: 2', 'formatVersion: 2\ntitle: duplicated'), sourcePath:'articles/teste/article.md', knownTags:new Set(['resiliencia']), assetExists: () => true }), /derived/);
 await assert.rejects(() => compileMarkdownArticle({ source: source.replace('[Seção](#alias)', '[Seção](#missing)'), sourcePath:'articles/teste/article.md', knownTags:new Set(['resiliencia']), assetExists: () => true }), /contents target/);
 const duplicates = source.replace('Texto.', 'Texto.\n\n## Seção\n\nMais texto.');

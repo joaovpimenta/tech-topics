@@ -14,7 +14,7 @@ import { parseFragment } from "parse5";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const RESERVED_IDS = new Set(["article-root", "article-heading", "article-dek", "article-body", "article-category", "article-meta", "article-actions", "article-image", "article-recording", "article-description", "article-search-input", "article-count", "article-quick-actions", "inline-recording", "github-stars", "favorite-article", "share-article", "share-status", "recommendations", "__proto__", "prototype", "constructor", "window", "document", "location", "name", "forms", "all", "body", "head", "currentScript"].map(id => id.normalize("NFKC").toLocaleLowerCase("en-US")));
+const RESERVED_IDS = new Set(["article-root", "article-heading", "article-dek", "article-body", "article-category", "article-meta", "article-actions", "article-image", "article-recording", "article-description", "article-search-input", "search-suggestions", "article-count", "article-quick-actions", "inline-recording", "github-stars", "favorite-article", "share-article", "share-status", "recommendations", "__proto__", "prototype", "constructor", "window", "document", "location", "name", "forms", "all", "body", "head", "currentScript"].map(id => id.normalize("NFKC").toLocaleLowerCase("en-US")));
 // The shell owns complete ID namespaces because future controls can be added
 // without a compiler release. Current exact IDs are checked against article.html
 // and the fixed selectors in article.js, audio.js and speech.js by the suite.
