@@ -1,9 +1,8 @@
 import { randomInt } from "node:crypto";
-import { appendFile, readFile, readdir } from "node:fs/promises";
+import { appendFile, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { loadGenerationSystem } from "./lib/generation-system.mjs";
-import { publishedArticleSlugs } from "./lib/migration-compare.mjs";
+import { discoverArticleSources, loadGenerationSystem } from "./lib/generation-system.mjs";
 import { githubQueueAdapter, queueSummary, runTopicQueue } from "./lib/topic-queue-service.mjs";
 
 const args = process.argv.slice(2);
@@ -30,19 +29,9 @@ if (args.includes("--help")) {
       tasks: new Map(fixture.registry.tasks.map(id => [id, {}])),
       frameworks: new Map(fixture.registry.frameworks.map(id => [id, {}]))
     } : await loadGenerationSystem(root);
-    const articleDir = path.join(root, "content", "articles");
-    const sourceEntries = [];
-    for (const entry of await readdir(articleDir, { withFileTypes: true })) {
-      if (entry.name.endsWith(".json")) {
-        throw new Error(`JSON files are not allowed in the current article source directory: ${entry.name}`);
-      }
-      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(entry.name)) continue;
-      if (entry.isSymbolicLink() || !entry.isFile()) {
-        throw new Error(`Article source must be a regular file: ${entry.name}`);
-      }
-      sourceEntries.push(`content/articles/${entry.name}`);
-    }
-    const published = fixture?.published || publishedArticleSlugs(sourceEntries, "working tree");
+    const sources = fixture ? [] : await discoverArticleSources(root);
+    const published = fixture?.published ?? sources.map(source => source.slug);
+    const publishedTitles = new Set(sources.map(source => source.title));
     const adapter = fixture ? { listComments: async () => fixture.comments } :
       githubQueueAdapter({ repository, issue, token: process.env.GITHUB_TOKEN });
     const sourceSha = process.env.TOPIC_QUEUE_SOURCE_SHA || "";
@@ -52,7 +41,7 @@ if (args.includes("--help")) {
     }
     const deployment = sourceSha ? { sourceSha, buildId } : null;
     if (!dryRun && !process.env.GITHUB_TOKEN) throw new Error("GITHUB_TOKEN is required to publish a selection; use --dry-run for queries");
-    const result = await runTopicQueue({ adapter, owner: repository.split("/")[0], registry, published, dryRun, randomIndex: randomInt, deployment });
+    const result = await runTopicQueue({ adapter, owner: repository.split("/")[0], registry, published, publishedTitles, dryRun, randomIndex: randomInt, deployment });
     console.log(args.includes("--json") ? JSON.stringify(result, null, 2) : queueSummary(result));
     if (process.env.GITHUB_STEP_SUMMARY && !fixture) await appendFile(process.env.GITHUB_STEP_SUMMARY, queueSummary(result));
     if (result.status === "blocked") process.exitCode = 1;

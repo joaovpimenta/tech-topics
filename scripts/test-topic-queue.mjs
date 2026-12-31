@@ -26,6 +26,11 @@ const registry = { tasks: new Map([["explain-concept", {}]]), frameworks: new Ma
 const trustedCandidates = candidates.map(comment => ({ ...comment, user: { login: owner } }));
 const inspect = (comments, published = [], customRegistry = registry) => inspectTopicQueue({ comments, owner, registry: customRegistry, published });
 assert.equal(inspect(trustedCandidates).status, "ready");
+const renamed = inspectTopicQueue({
+  comments: trustedCandidates, owner, registry, published: ["other-slug"], publishedTitles: new Set(["alpha"])
+});
+assert.deepEqual(renamed.eligible.map(topic => topic.slug), ["beta", "gamma", "delta", "epsilon"]);
+assert.equal(chooseNext(renamed.queue, [], () => 0).topic.slug, "beta");
 assert.equal(inspect(trustedCandidates, topics.map(item => item.slug)).status, "empty");
 assert.equal(inspect([]).status, "empty");
 assert.throws(() => validateQueueAgainstRegistry(queue, {}, []), /validated generation registry/);

@@ -33,7 +33,7 @@ export function githubQueueAdapter({ repository, issue, token, fetchImpl = fetch
   };
 }
 
-export function inspectTopicQueue({ comments, owner, registry, published }) {
+export function inspectTopicQueue({ comments, owner, registry, published, publishedTitles = new Set() }) {
   // Bots record selections but cannot curate candidates. Reject mixed bot
   // comments so a selection marker cannot grant curator permissions.
   const trusted = comments.filter(comment => comment.user?.login === owner ||
@@ -44,6 +44,9 @@ export function inspectTopicQueue({ comments, owner, registry, published }) {
   let candidatesOnly;
   try {
     parsed = parseQueue(trusted);
+    parsed.candidates = parsed.candidates.filter(topic => !publishedTitles.has(topic.title));
+    const aliases = parsed.selections.filter(topic => publishedTitles.has(topic.title));
+    published = [...published, ...aliases.map(topic => topic.slug)];
     candidatesOnly = validateQueueAgainstRegistry({ ...parsed, selections: [] }, registry, published);
     const validated = validateQueueAgainstRegistry(parsed, registry, published);
     const eligible = eligibleTopics(validated, published);
@@ -53,7 +56,7 @@ export function inspectTopicQueue({ comments, owner, registry, published }) {
       status: pending ? "pending" : eligible.length ? "ready" : "empty",
       selection, eligible, invalidCandidates: validated.invalidCandidates,
       problems: [], ignoredComments: comments.length - trusted.length,
-      queue: validated
+      queue: { ...validated, published }
     };
   } catch (error) {
     return {
@@ -65,12 +68,12 @@ export function inspectTopicQueue({ comments, owner, registry, published }) {
   }
 }
 
-export async function runTopicQueue({ adapter, owner, registry, published, dryRun = false, randomIndex, deployment = null }) {
+export async function runTopicQueue({ adapter, owner, registry, published, publishedTitles, dryRun = false, randomIndex, deployment = null }) {
   if (deployment && (!/^[a-f0-9]{40}$/i.test(deployment.sourceSha || "")
     || !/^[a-f0-9]{64}$/.test(deployment.buildId || ""))) {
     throw new Error("A deployment identity requires a full source SHA and HTML build ID");
   }
-  const inspect = async () => inspectTopicQueue({ comments: await adapter.listComments(), owner, registry, published });
+  const inspect = async () => inspectTopicQueue({ comments: await adapter.listComments(), owner, registry, published, publishedTitles });
   let state = await inspect();
   if (state.status === "blocked") return publicState(state);
   const completed = deployment && state.queue?.selections.find(selection =>
@@ -85,7 +88,7 @@ export async function runTopicQueue({ adapter, owner, registry, published, dryRu
     selection.sourceSha === deployment.sourceSha && selection.buildId === deployment.buildId);
   if (completedAfterRecheck) return { ...publicState(state), status: "already-processed", selection: completedAfterRecheck };
   if (state.status !== "ready") return publicState(state);
-  const result = chooseNext(state.queue, published, randomIndex);
+  const result = chooseNext(state.queue, state.queue.published, randomIndex);
   const comment = await adapter.postSelection(result.topic, deployment);
   return {
     ...publicState(state), status: "selected",

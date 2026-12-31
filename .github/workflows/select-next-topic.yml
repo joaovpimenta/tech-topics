@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       advance_topic:
-        description: "Advance editorial queue (frozen during Markdown migration)"
+        description: "Advance editorial queue"
         type: boolean
         required: false
         default: false
@@ -37,10 +37,9 @@ concurrency:
 jobs:
   select:
     if: >-
-      (inputs.advance_topic == true && false) &&
-      ((github.event_name == 'push' && inputs.expected_source_sha == github.sha && inputs.expected_build_id != '') ||
+      (github.event_name == 'push' && toJSON(inputs.advance_topic) == 'true' && inputs.expected_source_sha == github.sha && inputs.expected_build_id != '') ||
       (github.event_name == 'issue_comment' && github.event.issue.number == 21 && github.event.comment.user.login == github.repository_owner && contains(github.event.comment.body, '<!-- tech-topics:candidates:v1 -->')) ||
-      github.event_name == 'workflow_dispatch')
+      (github.event_name == 'workflow_dispatch' && toJSON(inputs.advance_topic) == 'true')
     runs-on: ubuntu-latest
     steps:
       - name: Check out published articles

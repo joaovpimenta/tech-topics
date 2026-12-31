@@ -336,12 +336,10 @@ workflow_dispatch, backfill nem geração de novos artigos. Acompanhe
 
 ### Congelamento de efeitos durante a migração Markdown
 
-Pages expõe `generate_audio` e `advance_topic`; Kokoro expõe `generate_audio`
-e a fila expõe `advance_topic`, todos como booleanos com default `false`. O
-caller Pages envia explicitamente `false`. Durante a migração, uma condição
-global literal `false` nos jobs de
-efeito bloqueia qualquer entrada, inclusive `workflow_dispatch`, `issue_comment`
-e `workflow_call`; informar `true` não pode liberar o job. A validação, o
+Pages e Kokoro expõem `generate_audio` com default `false`. O Pages envia
+`false` explicitamente. A condição global literal `false` bloqueia a síntese
+inclusive em chamadas manuais e reutilizáveis. A [fila editorial](TOPIC_QUEUE.md)
+opera de forma independente. A validação, o
 deploy e os cálculos de inventário e alterações narráveis continuam ocorrendo.
 Falhas desses gates continuam falhando o job de validação e, portanto, não
 chegam ao deploy.
