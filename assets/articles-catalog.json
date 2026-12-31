@@ -1,8 +1,27 @@
 [
   {
+    "slug": "sagas-transacoes-distribuidas-compensacoes",
+    "publishedAt": "2026-12-14",
+    "addedAt": "2026-12-14T05:38:31-03:00",
+    "title": "Sagas: coordenar transações distribuídas com compensações",
+    "category": "Arquitetura · Sistemas distribuídos",
+    "date": "14 de dezembro de 2026",
+    "read": "10 min de leitura",
+    "image": "assets/sagas-transacoes-distribuidas-compensacoes/sagas-transacoes-distribuidas-compensacoes-cover.jpg",
+    "alt": "No balcão de uma floricultura, a florista devolve rosas claras ao balde enquanto um buquê de flores alaranjadas continua embrulhado ao lado.",
+    "excerpt": "Aprenda a coordenar uma saga, distinguir recusa de resposta perdida e recuperar compensações interrompidas sem desfazer o trabalho de outros pedidos.",
+    "dek": "Uma reserva foi confirmada, a cobrança ficou sem resposta e outro cliente já comprou parte do estoque. Como cancelar só o que pertence ao primeiro pedido?",
+    "opening": "Posso devolver essas rosas ao balde? Pode, o entregador não consegue chegar a tempo do casamento. E o buquê laranja que está aqui do lado? Esse fica embrulhado, é de outra cliente. Na floricultura, basta saber quais flores a gente separou para cada encomenda. Em uma saga, precisamos guardar essa mesma informação em cada serviço para compensar uma etapa já concluída sem desfazer o trabalho de outro pedido.",
+    "tags": [
+      "arquitetura",
+      "sistemas-distribuidos",
+      "bancos-de-dados"
+    ]
+  },
+  {
     "slug": "backpressure-em-streams-e-filas",
     "publishedAt": "2026-12-06",
-    "addedAt": "",
+    "addedAt": "2026-12-06T11:13:17-03:00",
     "title": "Backpressure: ajustar a produção à capacidade do consumidor",
     "category": "Sistemas distribuídos · Mensageria",
     "date": "6 de dezembro de 2026",
