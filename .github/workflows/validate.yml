@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Content and application lint
+    name: Content and application checks
     runs-on: ubuntu-latest
     steps:
       - name: Check out Tech Topics
@@ -107,3 +107,20 @@ jobs:
           name: article-v2-pilot-screenshots
           path: test-results/pilot143/
           if-no-files-found: ignore
+
+  gate:
+    name: Content and application lint
+    needs: [validate, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require lint and browser checks to succeed
+        env:
+          VALIDATE_RESULT: ${{ needs.validate.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+        run: |
+          if [ "${VALIDATE_RESULT:-}" != "success" ] || [ "${BROWSER_RESULT:-}" != "success" ]; then
+            echo "Content and application lint requires both validate and browser to succeed (validate=${VALIDATE_RESULT:-missing}, browser=${BROWSER_RESULT:-missing})." >&2
+            exit 1
+          fi
+          echo "Content and application lint passed (validate=$VALIDATE_RESULT, browser=$BROWSER_RESULT)."

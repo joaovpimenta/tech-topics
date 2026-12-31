@@ -9,6 +9,7 @@ const checks = [
   ["Check repository diagnostics", ["scripts/test-repository-health.mjs"]],
   ["Run governance report tests", ["scripts/test-governance-report.mjs"]],
   ["Run validation runner tests", ["scripts/test-validation-runner.mjs"]],
+  ["Run validate workflow gate tests", ["scripts/test-validate-workflow.mjs"]],
   ["Run article contract tests", ["scripts/test-article-contract.mjs"]],
   ["Run article v2 contract tests", ["scripts/test-markdown-v2.mjs"]],
   ["Run migration baseline contract tests", ["scripts/test-migration-baseline.mjs"]],

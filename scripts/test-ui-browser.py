@@ -392,7 +392,19 @@ def test_player(browser, base):
                 assert measured["seek"]["width"] == 0, (width, "timeline must fully disappear", measured)
             else:
                 assert measured["seek"]["width"] >= 30, (width, "timeline visible but unusable", measured)
+        # Keep the available width constant while toggling the device source label.
+        # The track should yield to the label, then return when space is available.
+        for show_source in (False, True, False):
+            hidden = page.evaluate("""show => {
+              const anchor = document.getElementById('inline-recording-anchor');
+              anchor.style.width = '350px';
+              document.getElementById('inline-recording-source').hidden = !show;
+              window.dispatchEvent(new Event('resize'));
+              return document.getElementById('inline-recording-timeline').hidden;
+            }""", show_source)
+            assert hidden == show_source, (show_source, 'timeline must account for the visible source')
         page.evaluate("""() => {
+          document.getElementById('inline-recording-anchor').style.removeProperty('width');
           document.getElementById('recording-source').hidden = false;
           document.getElementById('recording-source').textContent = 'Dispositivo';
           document.getElementById('recording-player').hidden = false;
